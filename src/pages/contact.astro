@@ -1,0 +1,72 @@
+---
+import Base from '../layouts/Base.astro';
+import PageHero from '../components/PageHero.astro';
+import MapEmbed from '../components/MapEmbed.astro';
+import EnquiryForm from '../components/EnquiryForm.astro';
+import { site, mapsUrl } from '../config/site';
+import { breadcrumbSchema } from '../lib/schema';
+
+const crumbs = [{ label: 'Contact', href: '/contact' }];
+---
+
+<Base
+  title="Contact and Find Us in Hoddesdon"
+  description={`Contact ${site.name} at ${site.address.street}, ${site.address.town}, ${site.address.postcode}. Phone ${site.contact.phoneDisplay} or send a hire enquiry.`}
+  schema={[breadcrumbSchema(crumbs)]}
+>
+  <PageHero
+    title="Contact and find us"
+    lede="Ask about availability, get a price or check which machine suits your job."
+    crumbs={crumbs}
+  />
+
+  <section class="section">
+    <div class="wrap split split--even">
+      <div class="stack-lg">
+        <h2>Send an enquiry</h2>
+        <EnquiryForm />
+      </div>
+
+      <div class="stack-lg">
+        <h2>Or get in touch directly</h2>
+        <dl class="facts">
+          <div>
+            <dt>Phone</dt>
+            <dd><a href={`tel:${site.contact.phoneHref}`}>{site.contact.phoneDisplay}</a></dd>
+          </div>
+          {site.contact.email && (
+            <div>
+              <dt>Email</dt>
+              <dd><a href={`mailto:${site.contact.email}`}>{site.contact.email}</a></dd>
+            </div>
+          )}
+          <div>
+            <dt>Address</dt>
+            <dd>
+              {site.address.venue}<br />
+              {site.address.street}<br />
+              {site.address.town}, {site.address.county}<br />
+              {site.address.postcode}
+            </dd>
+          </div>
+          {
+            site.hours.map((h) => (
+              <div>
+                <dt>{h.days}</dt>
+                <dd>{h.time}</dd>
+              </div>
+            ))
+          }
+        </dl>
+      </div>
+    </div>
+  </section>
+
+  <section class="section--tight">
+    <div class="wrap stack">
+      <h2 class="visually-hidden">Map</h2>
+      <MapEmbed />
+      <p class="small"><a href={mapsUrl} rel="noopener">Get directions in Google Maps</a></p>
+    </div>
+  </section>
+</Base>

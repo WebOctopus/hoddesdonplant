@@ -1,0 +1,87 @@
+---
+// "Request to book" form on each equipment page. It is a request, not a
+// confirmed booking: there is no live availability and no payment. The client
+// replies to confirm. Posts to /api/enquiry, which emails it through Resend.
+// Field names are read in src/lib/enquiries.ts: change them in both places.
+import { site } from '../config/site';
+
+interface Props {
+  equipment: string;
+}
+
+const { equipment } = Astro.props;
+---
+
+<form method="POST" action="/api/enquiry">
+  <input type="hidden" name="form" value="booking" />
+  <p class="visually-hidden">
+    <label>Leave this field empty <input name="company-website" tabindex="-1" autocomplete="off" /></label>
+  </p>
+  <div class="field">
+    <label for="booking-equipment">Equipment</label>
+    <input id="booking-equipment" name="equipment" type="text" value={equipment} readonly />
+  </div>
+  <div class="field-row">
+    <div class="field">
+      <label for="booking-start">Start date</label>
+      <input id="booking-start" name="start-date" type="date" required />
+    </div>
+    <div class="field">
+      <label for="booking-length">How long for</label>
+      <select id="booking-length" name="hire-length" required>
+        <option value="">Choose</option>
+        <option>1 day</option>
+        <option>Weekend</option>
+        <option>2 to 4 days</option>
+        <option>1 week</option>
+        <option>Longer than a week</option>
+      </select>
+    </div>
+  </div>
+  {
+    site.offersDelivery ? (
+      <div class="field" style="margin-top: 1.1rem">
+        <label for="booking-delivery">Delivery or collection</label>
+        <select id="booking-delivery" name="delivery" required>
+          <option value="">Choose</option>
+          <option>Delivery to site</option>
+          <option>Collection from the depot</option>
+        </select>
+      </div>
+    ) : (
+      <input type="hidden" name="delivery" value="Not asked" />
+    )
+  }
+  <div class="field" style="margin-top: 1.1rem">
+    <label for="booking-postcode">Postcode or town of the job</label>
+    <input id="booking-postcode" name="job-location" type="text" autocomplete="postal-code" required />
+  </div>
+  <div class="field" style="margin-top: 1.1rem">
+    <label for="booking-name">Your name</label>
+    <input id="booking-name" name="name" type="text" autocomplete="name" required />
+  </div>
+  <div class="field-row">
+    <div class="field">
+      <label for="booking-phone">Phone number</label>
+      <input id="booking-phone" name="phone" type="tel" autocomplete="tel" required />
+    </div>
+    <div class="field">
+      <label for="booking-email">Email address</label>
+      <input id="booking-email" name="email" type="email" autocomplete="email" required />
+    </div>
+  </div>
+  <div class="field" style="margin-top: 1.1rem">
+    <label for="booking-message">
+      Anything we should know{' '}
+      <span class="hint">Optional. For example access width, or other equipment you need.</span>
+    </label>
+    <textarea id="booking-message" name="message"></textarea>
+  </div>
+  <p class="small muted" style="margin-top: 1.1rem">
+    This is a request, not a confirmed booking. We will call or email to confirm availability and price. See our{' '}
+    <a href="/privacy">privacy notice</a>.
+  </p>
+  <div class="btn-row" style="margin-top: 1.1rem">
+    <button class="btn" type="submit">Request to book</button>
+  </div>
+</form>

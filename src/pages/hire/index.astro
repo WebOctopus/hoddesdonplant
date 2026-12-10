@@ -1,0 +1,46 @@
+---
+import Base from '../../layouts/Base.astro';
+import PageHero from '../../components/PageHero.astro';
+import CategoryCard from '../../components/CategoryCard.astro';
+import CtaBand from '../../components/CtaBand.astro';
+import { listCategories } from '../../lib/catalogue';
+import { setContentCacheHeaders } from '../../lib/cache';
+import { breadcrumbSchema } from '../../lib/schema';
+
+export const prerender = false;
+
+const categories = await listCategories();
+const crumbs = [{ label: 'Hire equipment', href: '/hire' }];
+setContentCacheHeaders(Astro.response.headers);
+---
+
+<Base
+  title="Plant, Digger and Tool Hire"
+  description="Browse mini diggers, dumpers, landscaping equipment and tools for hire from Hoddesdon Plant Hire, with specifications and a simple booking request for each."
+  schema={[breadcrumbSchema(crumbs)]}
+>
+  <PageHero
+    title="Hire equipment"
+    lede="Choose a category to see what we hire, with specifications for each machine."
+    crumbs={crumbs}
+  />
+
+  <section class="section">
+    <div class="wrap">
+      {
+        categories.length > 0 ? (
+          <ul class="card-grid">
+            {categories.map((c) => <li><CategoryCard category={c} headingLevel="h2" /></li>)}
+          </ul>
+        ) : (
+          <div class="note">
+            <p><strong>The catalogue is being updated.</strong></p>
+            <p>Call us and we will tell you what is available.</p>
+          </div>
+        )
+      }
+    </div>
+  </section>
+
+  <CtaBand title="Cannot see what you need?" text="We may still have it. Call or send an enquiry and we will check." />
+</Base>

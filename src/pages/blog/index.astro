@@ -1,0 +1,73 @@
+---
+import Base from '../../layouts/Base.astro';
+import PageHero from '../../components/PageHero.astro';
+import PostList from '../../components/PostList.astro';
+import CtaBand from '../../components/CtaBand.astro';
+import { listPosts, PAGE_SIZE } from '../../lib/posts';
+import { setContentCacheHeaders } from '../../lib/cache';
+import { breadcrumbSchema } from '../../lib/schema';
+
+// Rendered on demand so new articles appear without rebuilding the site.
+export const prerender = false;
+
+const page = Math.max(1, Number.parseInt(Astro.url.searchParams.get('page') ?? '1', 10) || 1);
+const { posts, total, categories } = await listPosts({ page });
+const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+const crumbs = [{ label: 'Blog', href: '/blog' }];
+
+setContentCacheHeaders(Astro.response.headers);
+if (page > 1 && posts.length === 0) Astro.response.status = 404;
+---
+
+<Base
+  title={page > 1 ? `Blog, page ${page}` : 'Plant and Tool Hire Blog'}
+  description="Advice on choosing and using hire equipment, from mini diggers to garden machinery, from Hoddesdon Plant Hire."
+  canonicalPath={page > 1 ? `/blog?page=${page}` : '/blog'}
+  schema={[breadcrumbSchema(crumbs)]}
+>
+  <PageHero
+    title="Blog"
+    lede="Plain-English advice on choosing the right machine and getting the job done."
+    crumbs={crumbs}
+  />
+
+  <section class="section">
+    <div class="wrap stack-lg">
+      {
+        categories.length > 0 && posts.length > 0 && (
+          <nav aria-label="Blog categories">
+            <ul class="tag-list">
+              <li><a href="/blog" aria-current="page">All articles</a></li>
+              {categories.map((c) => <li><a href={`/blog/category/${c.slug}`}>{c.name}</a></li>)}
+            </ul>
+          </nav>
+        )
+      }
+
+      {
+        posts.length > 0 ? (
+          <PostList posts={posts} />
+        ) : (
+          <div class="note">
+            <p><strong>No articles yet.</strong></p>
+            <p>
+              The first ones are on their way. In the meantime, <a href="/hire">see what you can hire</a> or{' '}
+              <a href="/contact">ask us a question</a>.
+            </p>
+          </div>
+        )
+      }
+
+      {
+        pages > 1 && (
+          <nav class="btn-row" aria-label="Blog pages">
+            {page > 1 && <a class="btn btn--ghost btn--small" href={page === 2 ? '/blog' : `/blog?page=${page - 1}`}>Newer articles</a>}
+            {page < pages && <a class="btn btn--ghost btn--small" href={`/blog?page=${page + 1}`}>Older articles</a>}
+          </nav>
+        )
+      }
+    </div>
+  </section>
+
+  <CtaBand />
+</Base>

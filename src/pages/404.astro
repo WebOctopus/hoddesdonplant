@@ -1,0 +1,32 @@
+---
+import Base from '../layouts/Base.astro';
+import PageHero from '../components/PageHero.astro';
+---
+
+<Base title="Page not found" description="This page could not be found." noindex>
+  <PageHero title="We cannot find that page" lede="The link may be old, or the address may have a typo in it." />
+  <section class="section">
+    <div class="wrap">
+      <ul class="rows">
+        <li>
+          <a class="row-link" href="/hire">
+            <span class="row-link__title">Hire equipment</span>
+            <span class="row-link__text">Mini diggers, dumpers, landscaping equipment and tools.</span>
+          </a>
+        </li>
+        <li>
+          <a class="row-link" href="/areas">
+            <span class="row-link__title">Areas we cover</span>
+            <span class="row-link__text">The towns we hire to from our Hoddesdon depot.</span>
+          </a>
+        </li>
+        <li>
+          <a class="row-link" href="/contact">
+            <span class="row-link__title">Contact</span>
+            <span class="row-link__text">Call, send an enquiry or find the depot.</span>
+          </a>
+        </li>
+      </ul>
+    </div>
+  </section>
+</Base>

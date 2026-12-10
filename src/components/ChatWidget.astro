@@ -1,0 +1,8 @@
+---
+// Mount point for the AI chat assistant, which is built last.
+// Nothing is rendered or loaded until `chatbot.enabled` is true in
+// src/config/site.ts. Add the widget's markup and script inside the block below.
+import { site } from '../config/site';
+---
+
+{site.chatbot.enabled && <div id="chat-widget" data-chat-widget />}

@@ -1,0 +1,30 @@
+import { defineConfig, envField } from 'astro/config';
+import netlify from '@astrojs/netlify';
+
+// Pages with fixed content (about, contact, areas list, legal) are prerendered.
+// Anything that reads from Supabase (home, hire catalogue, area pages, blog,
+// sitemap.xml, rss.xml) opts out with `export const prerender = false` and is
+// rendered on demand, so an edit in the admin is live without a rebuild.
+export default defineConfig({
+  // Provisional: the old domain is being recovered. Change here and in src/config/site.ts.
+  site: 'https://hoddesdonplant.co.uk',
+  output: 'static',
+  adapter: netlify({
+    // No Netlify Edge Functions are used, so skip their local emulator in `npm run dev`.
+    devFeatures: { environmentVariables: false, images: true, edgeFunctions: false },
+  }),
+  trailingSlash: 'never',
+  build: { format: 'file' },
+
+  // Server-only settings for sending enquiry emails through Resend. They are
+  // read at request time by src/pages/api/enquiry.ts and never reach the browser.
+  // All three are optional so the site still builds and runs without them: the
+  // forms then send visitors to a "please call us" page instead of failing silently.
+  env: {
+    schema: {
+      RESEND_API_KEY: envField.string({ context: 'server', access: 'secret', optional: true }),
+      ENQUIRY_TO_EMAIL: envField.string({ context: 'server', access: 'secret', optional: true }),
+      ENQUIRY_FROM_EMAIL: envField.string({ context: 'server', access: 'secret', optional: true }),
+    },
+  },
+});

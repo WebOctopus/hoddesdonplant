@@ -1,0 +1,70 @@
+---
+import Base from '../../../layouts/Base.astro';
+import PageHero from '../../../components/PageHero.astro';
+import PostList from '../../../components/PostList.astro';
+import CtaBand from '../../../components/CtaBand.astro';
+import { listCategories, listPosts } from '../../../lib/posts';
+import { setContentCacheHeaders } from '../../../lib/cache';
+import { breadcrumbSchema } from '../../../lib/schema';
+
+export const prerender = false;
+
+const slug = Astro.params.slug ?? '';
+const categories = await listCategories();
+const category = categories.find((c) => c.slug === slug) ?? null;
+const { posts } = category ? await listPosts({ categoryId: category.id, limit: 50 }) : { posts: [] };
+
+setContentCacheHeaders(Astro.response.headers);
+if (!category) Astro.response.status = 404;
+
+const crumbs = [
+  { label: 'Blog', href: '/blog' },
+  { label: category?.name ?? 'Category', href: `/blog/category/${slug}` },
+];
+---
+
+<Base
+  title={category ? `${category.name} articles` : 'Category not found'}
+  description={category
+    ? `Articles about ${category.name.toLowerCase()} from Hoddesdon Plant Hire.`
+    : 'This blog category could not be found.'}
+  noindex={!category || posts.length === 0}
+  schema={category ? [breadcrumbSchema(crumbs)] : []}
+>
+  <PageHero
+    title={category ? category.name : 'We cannot find that category'}
+    lede={category ? `Articles filed under ${category.name}.` : 'It may have been renamed or removed.'}
+    crumbs={category ? crumbs : [{ label: 'Blog', href: '/blog' }]}
+  />
+
+  <section class="section">
+    <div class="wrap stack-lg">
+      {
+        category && (
+          <nav aria-label="Blog categories">
+            <ul class="tag-list">
+              <li><a href="/blog">All articles</a></li>
+              {categories.map((c) => (
+                <li>
+                  <a href={`/blog/category/${c.slug}`} aria-current={c.slug === slug ? 'page' : undefined}>{c.name}</a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        )
+      }
+
+      {
+        posts.length > 0 ? (
+          <PostList posts={posts} />
+        ) : (
+          <div class="note">
+            <p>There is nothing here yet. <a href="/blog">See all articles</a>.</p>
+          </div>
+        )
+      }
+    </div>
+  </section>
+
+  <CtaBand />
+</Base>

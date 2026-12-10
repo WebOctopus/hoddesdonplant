@@ -1,0 +1,131 @@
+---
+import Base from '../layouts/Base.astro';
+import CategoryCard from '../components/CategoryCard.astro';
+import ProductCard from '../components/ProductCard.astro';
+import CtaBand from '../components/CtaBand.astro';
+import { site, mapsUrl } from '../config/site';
+import { areas } from '../data/areas';
+import { listCategories, listProducts } from '../lib/catalogue';
+import { setContentCacheHeaders } from '../lib/cache';
+
+// Rendered on demand so the categories and featured equipment are always current.
+export const prerender = false;
+
+const [categories, featured] = await Promise.all([listCategories(), listProducts({ featured: true, limit: 4 })]);
+setContentCacheHeaders(Astro.response.headers);
+---
+
+<Base title="Plant and Tool Hire in Hoddesdon, Hertfordshire | Hoddesdon Plant Hire" description={site.description}>
+  <section class="hero">
+    <div class="wrap hero__inner">
+      <p class="eyebrow">
+        {site.establishedYear ? `Family run since ${site.establishedYear}` : 'Family-run hire depot'}
+      </p>
+      <h1>Plant and tool hire in Hoddesdon</h1>
+      <p class="lede">
+        Mini diggers, dumpers, landscaping equipment and tools for trade and DIY jobs, from our depot on Pindar Road.
+      </p>
+      <div class="btn-row">
+        <a class="btn" href="/hire">See what you can hire</a>
+        <a class="btn btn--ghost" href={`tel:${site.contact.phoneHref}`}>Call {site.contact.phoneDisplay}</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap stack-lg">
+      <div class="split">
+        <h2>What do you need to hire?</h2>
+        <p class="measure">
+          Pick a category to see the equipment, the specifications and what each machine is suited to, then send a
+          request for the dates you need.
+        </p>
+      </div>
+      <ul class="card-grid">
+        {categories.map((c) => <li><CategoryCard category={c} /></li>)}
+      </ul>
+    </div>
+  </section>
+
+  {
+    featured.length > 0 && (
+      <section class="section section--tint">
+        <div class="wrap stack-lg">
+          <h2>Popular hires</h2>
+          <ul class="card-grid">
+            {featured.map((p) => <li><ProductCard product={p} showCategory /></li>)}
+          </ul>
+          <p><a href="/hire">See all hire equipment</a></p>
+        </div>
+      </section>
+    )
+  }
+
+  <section class="section">
+    <div class="wrap stack-lg">
+      <h2>How hiring works</h2>
+      <ol class="steps">
+        <li>
+          <h3>Tell us about the job</h3>
+          <p class="muted">Send a request from any equipment page, or call us with what you are doing and when.</p>
+        </li>
+        <li>
+          <h3>We confirm what is available</h3>
+          <p class="muted">We check the dates, confirm the price and make sure the machine suits your access.</p>
+        </li>
+        <li>
+          <h3>Get the job done</h3>
+          <p class="muted">Pick it up from the depot, use it for as long as you booked it and bring it back.</p>
+        </li>
+      </ol>
+    </div>
+  </section>
+
+  <section class="section section--dark">
+    <div class="wrap split">
+      <div class="stack">
+        <h2>Areas we cover</h2>
+        <p class="measure muted">
+          We hire to customers within about {site.serviceRadiusMiles} miles of Hoddesdon, across Hertfordshire, Essex
+          and north London.
+        </p>
+      </div>
+      <ul class="pill-list">
+        {areas.map((a) => <li><a href={`/areas/${a.slug}`}>{a.name}</a></li>)}
+      </ul>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="wrap split">
+      <div class="stack">
+        <h2>Find the depot</h2>
+        <p class="measure">We are on the Pindar Road industrial estate in Hoddesdon.</p>
+        <p><a href="/about">More about us</a></p>
+      </div>
+      <dl class="facts">
+        <div>
+          <dt>Address</dt>
+          <dd>
+            {site.address.street}, {site.address.town}, {site.address.county}, {site.address.postcode}<br />
+            <a href={mapsUrl} rel="noopener">Open in Google Maps</a>
+          </dd>
+        </div>
+        <div>
+          <dt>Phone</dt>
+          <dd><a href={`tel:${site.contact.phoneHref}`}>{site.contact.phoneDisplay}</a></dd>
+        </div>
+        {
+          site.hours.map((h) => (
+            <div>
+              <dt>{h.days}</dt>
+              <dd>{h.time}</dd>
+            </div>
+          ))
+        }
+      </dl>
+    </div>
+  </section>
+
+  <CtaBand />
+</Base>

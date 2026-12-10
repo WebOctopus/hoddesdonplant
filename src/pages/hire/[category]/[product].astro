@@ -1,0 +1,149 @@
+---
+import Base from '../../../layouts/Base.astro';
+import PageHero from '../../../components/PageHero.astro';
+import ProductCard from '../../../components/ProductCard.astro';
+import BookingForm from '../../../components/BookingForm.astro';
+import { site } from '../../../config/site';
+import { getProduct, listProducts, makeAndModel, productPath } from '../../../lib/catalogue';
+import { setContentCacheHeaders } from '../../../lib/cache';
+import { breadcrumbSchema, hireServiceSchema } from '../../../lib/schema';
+
+export const prerender = false;
+
+const categorySlug = Astro.params.category ?? '';
+const productSlug = Astro.params.product ?? '';
+const product = await getProduct(categorySlug, productSlug);
+
+setContentCacheHeaders(Astro.response.headers);
+if (!product) Astro.response.status = 404;
+
+const related = product
+  ? (await listProducts({ categoryId: product.category_id })).filter((p) => p.id !== product.id).slice(0, 3)
+  : [];
+
+const model = product ? makeAndModel(product) : '';
+const description =
+  product?.seo_description ||
+  product?.summary ||
+  (product ? `${product.title} for hire from ${site.name}, Pindar Road, Hoddesdon.` : '');
+const crumbs = product
+  ? [
+      { label: 'Hire equipment', href: '/hire' },
+      ...(product.category ? [{ label: product.category.name, href: `/hire/${product.category.slug}` }] : []),
+    ]
+  : [{ label: 'Hire equipment', href: '/hire' }];
+---
+
+{
+  product ? (
+    <Base
+      title={product.seo_title || `${product.title} Hire in Hoddesdon`}
+      description={description}
+      image={product.images[0]?.url}
+      schema={[
+        breadcrumbSchema([...crumbs, { label: product.title, href: productPath(product) }]),
+        hireServiceSchema({
+          name: product.title,
+          description,
+          path: productPath(product),
+          image: product.images[0]?.url,
+          category: product.category?.name,
+        }),
+      ]}
+    >
+      <PageHero title={`${product.title} hire`} lede={product.summary ?? undefined} crumbs={crumbs}>
+        {(model || product.placeholder) && (
+          <p class="small muted" style="margin-top: 1.25rem">
+            {model}
+            {product.placeholder && <span class="badge">Example listing</span>}
+          </p>
+        )}
+      </PageHero>
+
+      <section class="section">
+        <div class="wrap product">
+          <div class="stack-lg">
+            <div class="product__gallery">
+              {product.images.length > 0 ? (
+                product.images.map((image, i) => (
+                  <img
+                    src={image.url}
+                    alt={image.alt}
+                    width="1200"
+                    height="900"
+                    loading={i === 0 ? 'eager' : 'lazy'}
+                    decoding="async"
+                  />
+                ))
+              ) : (
+                <div class="product__placeholder">Photo to follow</div>
+              )}
+            </div>
+
+            {product.description_html && <div class="prose" set:html={product.description_html} />}
+
+            {product.specs.length > 0 && (
+              <div class="stack">
+                <h2>Specifications</h2>
+                <table class="spec-table">
+                  <tbody>
+                    {product.specs.map((spec) => (
+                      <tr>
+                        <th scope="row">{spec.label}</th>
+                        <td>{spec.value}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {product.suited_for.length > 0 && (
+              <div class="stack">
+                <h2>Suited to</h2>
+                <ul class="tick-list">
+                  {product.suited_for.map((item) => <li>{item}</li>)}
+                </ul>
+              </div>
+            )}
+          </div>
+
+          <aside class="product__aside" aria-labelledby="booking-title">
+            <div class="panel stack">
+              <h2 id="booking-title" style="font-size: var(--step-2)">Request to book</h2>
+              {product.price_from && <p><strong>{product.price_from}</strong></p>}
+              <p class="small muted">
+                Or call <a href={`tel:${site.contact.phoneHref}`}>{site.contact.phoneDisplay}</a>.
+              </p>
+              <BookingForm equipment={[product.title, model].filter(Boolean).join(' - ')} />
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      {related.length > 0 && (
+        <section class="section section--tint">
+          <div class="wrap stack-lg">
+            <h2>More {product.category?.name.toLowerCase() ?? 'equipment'}</h2>
+            <ul class="card-grid">
+              {related.map((p) => <li><ProductCard product={p} /></li>)}
+            </ul>
+          </div>
+        </section>
+      )}
+    </Base>
+  ) : (
+    <Base title="Equipment not found" description="This equipment could not be found." noindex>
+      <PageHero
+        title="We cannot find that equipment"
+        lede="It may have been renamed or is no longer available for hire."
+        crumbs={[{ label: 'Hire equipment', href: '/hire' }]}
+      />
+      <section class="section">
+        <div class="wrap">
+          <a class="btn" href="/hire">See all hire equipment</a>
+        </div>
+      </section>
+    </Base>
+  )
+}

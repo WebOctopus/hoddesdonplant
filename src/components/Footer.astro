@@ -1,0 +1,57 @@
+---
+import Logo from './Logo.astro';
+import { site, mapsUrl } from '../config/site';
+import { areas } from '../data/areas';
+
+const year = new Date().getFullYear();
+---
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="site-footer__grid">
+      <div class="site-footer__brand">
+        <Logo variant="light" />
+        <p>
+          Mini digger, dumper, landscaping equipment and tool hire from our depot on Pindar Road, Hoddesdon.
+        </p>
+      </div>
+
+      <nav aria-label="Footer">
+        <h2>Hire</h2>
+        <ul>
+          <li><a href="/hire">All hire equipment</a></li>
+          <li><a href="/about">About us</a></li>
+          <li><a href="/blog">Blog</a></li>
+          <li><a href="/contact">Contact</a></li>
+        </ul>
+      </nav>
+
+      <nav aria-label="Areas we cover">
+        <h2>Areas we cover</h2>
+        <ul>
+          {areas.map((a) => <li><a href={`/areas/${a.slug}`}>{a.name}</a></li>)}
+        </ul>
+      </nav>
+
+      <div>
+        <h2>Find us</h2>
+        <ul>
+          <li>{site.address.street}</li>
+          <li>{site.address.town}, {site.address.county}</li>
+          <li>{site.address.postcode}</li>
+          <li><a href={mapsUrl} rel="noopener">Open in Google Maps</a></li>
+          <li style="margin-top: 1rem"><a href={`tel:${site.contact.phoneHref}`}>{site.contact.phoneDisplay}</a></li>
+          {site.contact.email && <li><a href={`mailto:${site.contact.email}`}>{site.contact.email}</a></li>}
+          {site.social.facebook && <li><a href={site.social.facebook} rel="noopener">Facebook</a></li>}
+        </ul>
+      </div>
+    </div>
+
+    <div class="site-footer__legal">
+      <span>&copy; {year} {site.name}</span>
+      <a href="/privacy">Privacy</a>
+      <a href="/terms">Terms</a>
+      <a href="/contact">Contact</a>
+    </div>
+  </div>
+</footer>

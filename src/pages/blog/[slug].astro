@@ -1,0 +1,101 @@
+---
+import Base from '../../layouts/Base.astro';
+import PageHero from '../../components/PageHero.astro';
+import PostList from '../../components/PostList.astro';
+import CtaBand from '../../components/CtaBand.astro';
+import { getPost, listPosts, formatDate } from '../../lib/posts';
+import { setContentCacheHeaders } from '../../lib/cache';
+import { articleSchema, breadcrumbSchema } from '../../lib/schema';
+import { site } from '../../config/site';
+
+export const prerender = false;
+
+const slug = Astro.params.slug ?? '';
+const post = await getPost(slug);
+
+setContentCacheHeaders(Astro.response.headers);
+if (!post) Astro.response.status = 404;
+
+const more = post ? (await listPosts({ limit: 4 })).posts.filter((p) => p.slug !== post.slug).slice(0, 3) : [];
+const author = post?.author_name || site.blogAuthor;
+const description = post?.seo_description || post?.excerpt || `An article from ${site.name}.`;
+const crumbs = [
+  { label: 'Blog', href: '/blog' },
+  ...(post?.category ? [{ label: post.category.name, href: `/blog/category/${post.category.slug}` }] : []),
+];
+---
+
+{
+  post ? (
+    <Base
+      title={post.seo_title || post.title}
+      description={description}
+      type="article"
+      image={post.cover_image_url ?? undefined}
+      schema={[
+        breadcrumbSchema([...crumbs, { label: post.title, href: `/blog/${post.slug}` }]),
+        articleSchema({
+          title: post.title,
+          description,
+          slug: post.slug,
+          image: post.cover_image_url,
+          published: post.published_at,
+          modified: post.updated_at,
+          author,
+        }),
+      ]}
+    >
+      <article>
+        <PageHero title={post.title} lede={post.excerpt ?? undefined} crumbs={crumbs}>
+          <p class="small muted" style="margin-top: 1.5rem">
+            By {author}
+            {post.published_at && (
+              <span>
+                , published <time datetime={post.published_at}>{formatDate(post.published_at)}</time>
+              </span>
+            )}
+          </p>
+        </PageHero>
+
+        <section class="section">
+          <div class="wrap stack-lg">
+            {post.cover_image_url && (
+              <img class="post-cover" src={post.cover_image_url} alt={post.cover_image_alt ?? ''} width="1600" height="900" />
+            )}
+            <div class="prose" set:html={post.content_html} />
+            <div class="note">
+              <p>
+                Not sure which machine you need? <a href="/contact">Ask us</a> or call{' '}
+                <a href={`tel:${site.contact.phoneHref}`}>{site.contact.phoneDisplay}</a>.
+              </p>
+            </div>
+          </div>
+        </section>
+      </article>
+
+      {more.length > 0 && (
+        <section class="section section--mist">
+          <div class="wrap stack-lg">
+            <h2>More articles</h2>
+            <PostList posts={more} headingLevel="h3" />
+          </div>
+        </section>
+      )}
+
+      <CtaBand />
+    </Base>
+  ) : (
+    <Base title="Article not found" description="This article could not be found." noindex>
+      <PageHero
+        title="We cannot find that article"
+        lede="It may have been moved or unpublished."
+        crumbs={[{ label: 'Blog', href: '/blog' }]}
+      />
+      <section class="section">
+        <div class="wrap">
+          <a class="btn" href="/blog">See all articles</a>
+        </div>
+      </section>
+    </Base>
+  )
+}

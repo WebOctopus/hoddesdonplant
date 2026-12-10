@@ -1,0 +1,45 @@
+---
+// General enquiry form. Posts to /api/enquiry, which emails it to the client
+// through Resend. Nothing is stored: no database and no CRM.
+interface Props {
+  /** Pre-fills the message box, for example on an area page. */
+  subject?: string;
+}
+
+const { subject } = Astro.props;
+---
+
+<form method="POST" action="/api/enquiry">
+  <input type="hidden" name="form" value="enquiry" />
+  {subject && <input type="hidden" name="subject" value={subject} />}
+  <p class="visually-hidden">
+    <label>Leave this field empty <input name="company-website" tabindex="-1" autocomplete="off" /></label>
+  </p>
+  <div class="field">
+    <label for="enquiry-name">Your name</label>
+    <input id="enquiry-name" name="name" type="text" autocomplete="name" required />
+  </div>
+  <div class="field-row">
+    <div class="field">
+      <label for="enquiry-phone">Phone number</label>
+      <input id="enquiry-phone" name="phone" type="tel" autocomplete="tel" required />
+    </div>
+    <div class="field">
+      <label for="enquiry-email">Email address</label>
+      <input id="enquiry-email" name="email" type="email" autocomplete="email" required />
+    </div>
+  </div>
+  <div class="field" style="margin-top: 1.1rem">
+    <label for="enquiry-message">
+      What do you need?{' '}
+      <span class="hint">The job, the equipment you have in mind and when you need it.</span>
+    </label>
+    <textarea id="enquiry-message" name="message" required></textarea>
+  </div>
+  <p class="small muted" style="margin-top: 1.1rem">
+    We use your details only to reply to your enquiry. See our <a href="/privacy">privacy notice</a>.
+  </p>
+  <div class="btn-row" style="margin-top: 1.1rem">
+    <button class="btn" type="submit">Send enquiry</button>
+  </div>
+</form>

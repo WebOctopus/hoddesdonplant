@@ -1,0 +1,26 @@
+---
+import Base from '../layouts/Base.astro';
+import PageHero from '../components/PageHero.astro';
+import { site } from '../config/site';
+---
+
+<Base title="Enquiry not sent" description="Your enquiry could not be sent." noindex>
+  <PageHero
+    title="Sorry, that did not send"
+    lede="Something went wrong on our side and your message has not reached us."
+  />
+  <section class="section">
+    <div class="wrap stack">
+      <p class="measure">
+        Please call us on <a href={`tel:${site.contact.phoneHref}`}>{site.contact.phoneDisplay}</a> and we will sort
+        it out over the phone{site.contact.email && (
+          <span>, or email <a href={`mailto:${site.contact.email}`}>{site.contact.email}</a></span>
+        )}.
+      </p>
+      <div class="btn-row">
+        <a class="btn" href={`tel:${site.contact.phoneHref}`}>Call {site.contact.phoneDisplay}</a>
+        <a class="btn btn--ghost" href="/contact">Try the form again</a>
+      </div>
+    </div>
+  </section>
+</Base>

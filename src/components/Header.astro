@@ -1,0 +1,58 @@
+---
+import Logo from './Logo.astro';
+import { site, mainNav } from '../config/site';
+
+const current = Astro.url.pathname.replace(/\.html$/, '').replace(/\/$/, '') || '/';
+const isCurrent = (href: string) => current === href || current.startsWith(`${href}/`);
+const hoursSummary = site.hours.map((h) => `${h.days}: ${h.time}`).join(' · ');
+---
+
+<div class="topbar">
+  <div class="wrap topbar__inner">
+    <span>
+      Call <a class="topbar__phone" href={`tel:${site.contact.phoneHref}`}>{site.contact.phoneDisplay}</a>
+    </span>
+    <span>
+      {hoursSummary || `${site.address.street}, ${site.address.town} ${site.address.postcode}`}
+    </span>
+  </div>
+</div>
+
+<header class="site-header" data-site-header>
+  <div class="wrap site-header__inner">
+    <a class="brand" href="/" aria-label={`${site.name} home`}>
+      <Logo />
+    </a>
+    <button class="nav-toggle" type="button" aria-expanded="false" aria-controls="site-nav" data-nav-toggle>
+      Menu
+    </button>
+    <nav class="site-nav" id="site-nav" aria-label="Main">
+      <ul>
+        {
+          mainNav.map((item) => (
+            <li>
+              <a href={item.href} aria-current={isCurrent(item.href) ? 'page' : undefined}>
+                {item.label}
+              </a>
+            </li>
+          ))
+        }
+        <li>
+          <a class="btn btn--small" href="/contact">Make an enquiry</a>
+        </li>
+      </ul>
+    </nav>
+  </div>
+</header>
+
+<script>
+  const header = document.querySelector<HTMLElement>('[data-site-header]');
+  const toggle = document.querySelector<HTMLButtonElement>('[data-nav-toggle]');
+  if (header && toggle) {
+    toggle.addEventListener('click', () => {
+      const open = header.toggleAttribute('data-open');
+      toggle.setAttribute('aria-expanded', String(open));
+      toggle.textContent = open ? 'Close' : 'Menu';
+    });
+  }
+</script>

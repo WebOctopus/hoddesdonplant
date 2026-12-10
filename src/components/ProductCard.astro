@@ -1,0 +1,35 @@
+---
+import { makeAndModel, productPath, type HireProduct } from '../lib/catalogue';
+
+interface Props {
+  product: HireProduct;
+  headingLevel?: 'h2' | 'h3';
+  showCategory?: boolean;
+}
+
+const { product, headingLevel: Heading = 'h3', showCategory = false } = Astro.props;
+const image = product.images[0];
+const model = makeAndModel(product);
+---
+
+<a class="card" href={productPath(product)}>
+  <div class="card__media">
+    {
+      image ? (
+        <img src={image.url} alt={image.alt} width="640" height="480" loading="lazy" decoding="async" />
+      ) : (
+        <span aria-hidden="true">Photo to follow</span>
+      )
+    }
+  </div>
+  <div class="card__body">
+    {product.placeholder && <span class="badge" style="justify-self: start">Example listing</span>}
+    <Heading class="card__title">{product.title}</Heading>
+    {(model || (showCategory && product.category)) && (
+      <p class="card__meta">{[model, showCategory ? product.category?.name : null].filter(Boolean).join(' · ')}</p>
+    )}
+    {product.summary && <p class="card__meta">{product.summary}</p>}
+    {product.price_from && <p><strong>{product.price_from}</strong></p>}
+  </div>
+  <span class="card__more">Details and availability</span>
+</a>

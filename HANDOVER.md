@@ -1,0 +1,122 @@
+# Handover notes
+
+What the scaffold contains, what was checked, and what still needs a person.
+Written 10 December 2026.
+
+## 1. What is built
+
+- Brand tokens in one file (`src/styles/tokens.css`), a placeholder text logo
+  and favicon. Provisional values follow logo concept 03 (navy and orange).
+- Pages: home, hire index, hire category, equipment page, areas index, seven
+  town pages, about, contact, enquiry sent, blog (index, article, category),
+  privacy, terms, 404.
+- Hire catalogue data layer reading from Supabase, with example data as a
+  fallback so the templates can be styled now.
+- Enquiry form and a "request to book" form on every equipment page. Both post
+  to `/api/enquiry`, which emails them through Resend (email only, no CRM,
+  nothing stored).
+- Blog and blog editor at /admin, ported from First Place EMS.
+- SEO layer: titles and descriptions, canonical URLs, LocalBusiness,
+  breadcrumb, Service and BlogPosting structured data, `sitemap.xml`,
+  `rss.xml`, `robots.txt`, and a launch switch that keeps everything out of
+  Google until it is turned on.
+- Empty mount point for the AI chat assistant.
+
+## 2. What was checked
+
+- `astro check` reports 0 errors, and `npm run build` completes.
+- Every route was requested from the dev server: real pages return 200, unknown
+  categories, equipment, areas and articles return 404 with a helpful page.
+- Home, category, equipment, town and contact pages were viewed at desktop and
+  phone widths with no browser console errors.
+- The enquiry handler was tested with the Resend call replaced by a stand-in:
+  valid enquiries and booking requests produce the right email, a filled
+  honeypot is dropped, missing or malformed fields are rejected, line breaks
+  cannot be injected into the subject, and HTML typed into a field is escaped.
+- The endpoint was posted to on the dev server: bad and unconfigured
+  submissions redirect to the "not sent" page, and a post from another website
+  is refused.
+
+Not checked, because it needs a deployed site or a database:
+
+- Real email delivery. No email has actually been sent through Resend: there
+  is no API key or verified sending domain yet. Send a test of both forms from
+  the deployed site once the three Resend variables are set.
+- Anything that talks to Supabase. The catalogue queries, the blog and the
+  editor have only been run against the example data or the empty state.
+
+## 3. Not built yet
+
+- **Equipment editor.** /admin edits blog articles only. The client cannot yet
+  add or edit equipment themselves. That is the next piece of build, after the
+  database draft below is approved.
+- **AI chat assistant.** Left until last, as planned.
+- **Photos.** Every image slot shows "Photo to follow".
+- **Open Graph share image.** None set, so shared links show no picture.
+- **Netlify site.** Not created. The GitHub repository exists
+  (WebOctopus/hoddesdonplant) but nothing has been pushed to it yet.
+- **Resend.** Needs an API key, a verified sending domain and the three
+  environment variables (see README). The client's own domain cannot be
+  verified until its DNS is back under control, so a domain you already have
+  verified in Resend may be needed for the sender at first.
+
+## 4. Supabase
+
+Jamie has created the Supabase project. Nothing has been applied to it, and it
+is not on the guardian register yet.
+
+`supabase/drafts/` holds two draft migrations with rollbacks:
+
+| File | What it creates |
+| --- | --- |
+| `01_blog_public_site.sql` | Blog tables and image bucket. The SQL approved and applied for First Place EMS, unchanged apart from the header and `create or replace` on the shared trigger function |
+| `02_hire_catalogue.sql` | `hire_categories`, `hire_products` and a `hire-images` bucket, with row level security on the same pattern as the blog |
+
+Draft 02 is new SQL and has not been run against any database. It needs a dry
+run as a visitor, a signed-in non-editor and an editor before it is approved.
+
+To move forward, Jamie needs to:
+
+1. Add the project to the guardian register as a build project with the
+   "public site" access model.
+2. Approve each draft with a change ID after the dry run.
+3. Create the client's login and give it editor access, as on First Place EMS.
+
+The secure baseline migration is not included: its tested SQL lives in the
+guardian reference file, which was not available (the same as on First Place EMS).
+
+## 5. Waiting on the client
+
+Set in `src/config/site.ts` unless noted. Empty values are hidden on the site.
+
+- Logo and brand direction (three concepts sent 10 December).
+- The equipment list, with makes and models.
+- Founding year. The other agency's quote said 1972 and Companies House shows
+  the company formed in 1976. `establishedYear` is empty until confirmed.
+- Opening hours.
+- Email address. The old domain's mailboxes are not accessible, so `email` is empty.
+- Whether they deliver. `offersDelivery` is false, so the site talks about
+  collection only and the booking form does not offer delivery.
+- Domain. `hoddesdonplant.co.uk` is registered with IONOS and paid to May 2028,
+  and the owner is trying to recover the login. The site URL assumes it comes
+  back. Change it in `site.ts` and `astro.config.mjs` if not.
+- Their conditions of hire, for the terms page.
+
+## 6. Draft copy to rewrite
+
+All wording on the site is a first draft written without the client. Treat it
+as placeholder that reads properly, not as approved copy.
+
+- **Town pages** (`src/data/areas.ts`). Each needs real local detail so the
+  seven pages are not the same text with the name changed. The "also covering"
+  place names and the references to the A10 should be checked by someone who
+  knows the area. `journeyNote` is empty on all of them.
+- **About page.** "Family-run" comes from the other agency's quote and should
+  be confirmed. The line about speaking to the people who look after the
+  equipment is an assumption.
+- **Home page.** "How hiring works" assumes collection from the depot.
+- **Privacy and terms.** Sensible first drafts, not legal advice. The 12-month
+  enquiry retention period is an assumption. The privacy notice names Resend
+  and Netlify as the companies that handle enquiries.
+- **Example equipment** (`src/data/seed.ts`). Invented placeholders. None of it
+  is the client's real range, and every specification reads "To be confirmed".

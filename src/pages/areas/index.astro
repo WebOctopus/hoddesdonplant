@@ -1,0 +1,48 @@
+---
+import Base from '../../layouts/Base.astro';
+import PageHero from '../../components/PageHero.astro';
+import CtaBand from '../../components/CtaBand.astro';
+import { site } from '../../config/site';
+import { areas } from '../../data/areas';
+import { breadcrumbSchema } from '../../lib/schema';
+
+const crumbs = [{ label: 'Areas we cover', href: '/areas' }];
+---
+
+<Base
+  title="Areas We Cover for Plant and Tool Hire"
+  description={`Hoddesdon Plant Hire supplies plant and tool hire within about ${site.serviceRadiusMiles} miles of Hoddesdon, including Broxbourne, Cheshunt, Harlow, Ware, Hertford and Enfield.`}
+  schema={[breadcrumbSchema(crumbs)]}
+>
+  <PageHero
+    title="Areas we cover"
+    lede={`We hire to trade and DIY customers within about ${site.serviceRadiusMiles} miles of our depot in Hoddesdon.`}
+    crumbs={crumbs}
+  />
+
+  <section class="section">
+    <div class="wrap stack-lg">
+      <ul class="rows">
+        {
+          areas.map((a) => (
+            <li>
+              <a class="row-link" href={`/areas/${a.slug}`}>
+                <span class="row-link__title">{a.name}</span>
+                <span class="row-link__text">{a.summary}</span>
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+      <div class="note">
+        <p><strong>Not on the list?</strong></p>
+        <p>
+          These are the towns we hire to most often. If you are nearby, <a href="/contact">get in touch</a> and we
+          will tell you whether we can help.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <CtaBand />
+</Base>

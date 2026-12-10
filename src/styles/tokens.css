@@ -1,0 +1,42 @@
+/* BRAND TOKENS
+   This is the only file that needs to change when the logo and branding land.
+
+   The values below are PROVISIONAL. They follow logo concept 03 (navy and
+   orange, Montserrat and Inter), which is the recommended direction but has not
+   been chosen by the client yet.
+
+   To rebrand:
+   1. Change the colours in the first block.
+   2. If the fonts change, install the new @fontsource packages, update the two
+      imports at the top of src/layouts/Base.astro, and change the two
+      font-family values here.
+   3. Replace src/components/Logo.astro and public/favicon.svg with the real logo.
+
+   Contrast: text on the accent colour must use --accent-ink. With the
+   provisional orange, navy text passes accessibility checks (about 6:1) and
+   white text does not (about 2.9:1). Re-check if the accent changes. */
+
+:root {
+  /* Brand colours */
+  --dark: #0c1b2a; /* header bar, footer, dark sections, headings */
+  --accent: #ff6b00; /* buttons and highlights */
+  --accent-ink: #0c1b2a; /* text and icons that sit on the accent colour */
+  --accent-soft: #ffb37a; /* links and highlights on dark backgrounds */
+
+  /* Neutrals */
+  --ink: #16202b; /* body text */
+  --paper: #fff;
+  --tint: #f2f4f6; /* pale section background */
+  --muted: #55606c; /* secondary text */
+  --line: #d7dce1; /* borders and rules */
+
+  /* Type */
+  --font-display: 'Montserrat Variable', 'Arial Black', Arial, sans-serif;
+  --font-body: 'Inter Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --display-weight: 800;
+  --display-transform: none; /* set to uppercase for a heavier, more industrial look */
+
+  /* Shape */
+  --radius: 4px; /* cards, inputs, images */
+  --btn-radius: 4px;
+}

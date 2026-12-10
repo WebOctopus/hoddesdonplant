@@ -1,0 +1,78 @@
+---
+import Base from '../layouts/Base.astro';
+import PageHero from '../components/PageHero.astro';
+import CtaBand from '../components/CtaBand.astro';
+import { site, mapsUrl } from '../config/site';
+import { breadcrumbSchema } from '../lib/schema';
+
+const crumbs = [{ label: 'About', href: '/about' }];
+const since = site.establishedYear ? `since ${site.establishedYear}` : 'for decades';
+---
+
+<Base
+  title="About Hoddesdon Plant Hire"
+  description="Hoddesdon Plant Hire is a family-run plant and tool hire depot on Pindar Road, Hoddesdon, serving trade and DIY customers across Hertfordshire, Essex and north London."
+  schema={[breadcrumbSchema(crumbs)]}
+>
+  <PageHero
+    title="About us"
+    lede={`A family-run hire depot that has been part of Hoddesdon ${since}.`}
+    crumbs={crumbs}
+  />
+
+  <section class="section">
+    <div class="wrap split split--wide-first">
+      <!-- DRAFT COPY. Replace with the real story once the client has supplied it:
+           who started the business and when, who runs it now, how long the team
+           has worked there, and what regular customers come back for. -->
+      <div class="prose">
+        <h2>A local depot, not a call centre</h2>
+        <p>
+          {site.name} hires mini diggers, dumpers, landscaping equipment and tools from a depot on the Pindar Road
+          industrial estate. When you ring, you speak to the people who look after the equipment.
+        </p>
+        <p>
+          Our customers are builders, groundworkers and landscapers who need a machine they can rely on, and
+          homeowners taking on a job themselves for the first time. Both get the same straight advice on what will
+          do the job and what will not.
+        </p>
+        <h2>Who we hire to</h2>
+        <p>
+          Trade and DIY customers within about {site.serviceRadiusMiles} miles of Hoddesdon. See the
+          <a href="/areas">areas we cover</a>.
+        </p>
+      </div>
+      <dl class="facts">
+        {site.establishedYear && (
+          <div>
+            <dt>Established</dt>
+            <dd>{site.establishedYear}</dd>
+          </div>
+        )}
+        <div>
+          <dt>Depot</dt>
+          <dd>
+            {site.address.street}<br />
+            {site.address.town}, {site.address.county}<br />
+            {site.address.postcode}<br />
+            <a href={mapsUrl} rel="noopener">Open in Google Maps</a>
+          </dd>
+        </div>
+        <div>
+          <dt>Phone</dt>
+          <dd><a href={`tel:${site.contact.phoneHref}`}>{site.contact.phoneDisplay}</a></dd>
+        </div>
+        {
+          site.hours.map((h) => (
+            <div>
+              <dt>{h.days}</dt>
+              <dd>{h.time}</dd>
+            </div>
+          ))
+        }
+      </dl>
+    </div>
+  </section>
+
+  <CtaBand />
+</Base>

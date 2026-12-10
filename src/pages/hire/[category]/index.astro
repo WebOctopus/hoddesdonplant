@@ -1,0 +1,89 @@
+---
+import Base from '../../../layouts/Base.astro';
+import PageHero from '../../../components/PageHero.astro';
+import ProductCard from '../../../components/ProductCard.astro';
+import CtaBand from '../../../components/CtaBand.astro';
+import { areas } from '../../../data/areas';
+import { listCategories, listProducts } from '../../../lib/catalogue';
+import { setContentCacheHeaders } from '../../../lib/cache';
+import { breadcrumbSchema } from '../../../lib/schema';
+
+export const prerender = false;
+
+const slug = Astro.params.category ?? '';
+const categories = await listCategories();
+const category = categories.find((c) => c.slug === slug) ?? null;
+const products = category ? await listProducts({ categoryId: category.id }) : [];
+
+setContentCacheHeaders(Astro.response.headers);
+if (!category) Astro.response.status = 404;
+
+const crumbs = [
+  { label: 'Hire equipment', href: '/hire' },
+  { label: category?.name ?? 'Category', href: `/hire/${slug}` },
+];
+---
+
+{
+  category ? (
+    <Base
+      title={category.seo_title || `${category.name} Hire in Hoddesdon`}
+      description={
+        category.seo_description ||
+        category.summary ||
+        `${category.name} for hire from Hoddesdon Plant Hire, Pindar Road, Hoddesdon.`
+      }
+      image={category.image_url ?? undefined}
+      schema={[breadcrumbSchema(crumbs)]}
+    >
+      <PageHero title={`${category.name} hire`} lede={category.intro ?? category.summary ?? undefined} crumbs={crumbs} />
+
+      <section class="section">
+        <div class="wrap stack-lg">
+          {products.length > 0 ? (
+            <ul class="card-grid">
+              {products.map((p) => <li><ProductCard product={p} headingLevel="h2" /></li>)}
+            </ul>
+          ) : (
+            <div class="note">
+              <p><strong>Nothing is listed here yet.</strong></p>
+              <p>Call us and we will tell you what is available.</p>
+            </div>
+          )}
+        </div>
+      </section>
+
+      <section class="section section--tint">
+        <div class="wrap stack-lg">
+          <div class="split">
+            <h2>Other equipment</h2>
+            <ul class="pill-list">
+              {categories.filter((c) => c.id !== category.id).map((c) => <li><a href={`/hire/${c.slug}`}>{c.name}</a></li>)}
+            </ul>
+          </div>
+          <div class="split">
+            <h2>Where we hire to</h2>
+            <ul class="pill-list">
+              {areas.map((a) => <li><a href={`/areas/${a.slug}`}>{a.name}</a></li>)}
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <CtaBand />
+    </Base>
+  ) : (
+    <Base title="Category not found" description="This hire category could not be found." noindex>
+      <PageHero
+        title="We cannot find that category"
+        lede="It may have been renamed or removed."
+        crumbs={[{ label: 'Hire equipment', href: '/hire' }]}
+      />
+      <section class="section">
+        <div class="wrap">
+          <a class="btn" href="/hire">See all hire equipment</a>
+        </div>
+      </section>
+    </Base>
+  )
+}

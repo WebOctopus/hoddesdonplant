@@ -1,0 +1,28 @@
+---
+import { site } from '../config/site';
+
+interface Props {
+  title?: string;
+  text?: string;
+}
+
+const {
+  title = 'Need it for a job this week?',
+  text = 'Tell us what you are doing and when, and we will tell you what is available.',
+} = Astro.props;
+---
+
+<section class="cta-band" aria-labelledby="cta-band-title">
+  <div class="wrap cta-band__inner">
+    <div class="stack">
+      <h2 id="cta-band-title">{title}</h2>
+      <p>{text}</p>
+    </div>
+    <div class="stack">
+      <div class="btn-row">
+        <a class="btn" href={`tel:${site.contact.phoneHref}`}>Call {site.contact.phoneDisplay}</a>
+        <a class="btn btn--light" href="/contact">Send an enquiry</a>
+      </div>
+    </div>
+  </div>
+</section>

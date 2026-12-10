@@ -1,0 +1,98 @@
+# Hoddesdon Plant Hire
+
+Website for Hoddesdon Plant Hire, a plant and tool hire depot at Unit 21,
+Pindar Road, Hoddesdon, EN11 0DE.
+
+Built with Astro, hosted on Netlify, with the hire catalogue and blog held in
+Supabase and enquiry emails sent through Resend. Same stack and conventions as
+the First Place EMS site, apart from Resend replacing Netlify Forms.
+
+**Status: scaffold.** The structure, templates and data layer are in place. The
+branding, the real equipment list, the copy and the Supabase project are not.
+See `HANDOVER.md` for exactly what is and is not done.
+
+## Run it locally
+
+```
+npm install
+npm run dev
+```
+
+It runs with no setup. Until the Supabase keys are added, the catalogue shows
+the example equipment in `src/data/seed.ts`, the blog shows an empty state and
+/admin explains that it is not connected. Until the Resend values are added,
+submitting a form lands on the "Sorry, that did not send" page.
+
+## When the branding lands
+
+Everything brand-related is in three places:
+
+| What | Where |
+| --- | --- |
+| Colours, fonts, corner radius | `src/styles/tokens.css` (the only file that names a colour or font) |
+| Logo | `src/components/Logo.astro` (placeholder text wordmark) and `public/favicon.svg` |
+| Font files | the two `@fontsource-variable` imports at the top of `src/layouts/Base.astro` |
+
+`src/styles/global.css` holds layout and components and reads every colour from
+the tokens, so it should not need touching for a rebrand.
+
+## How it is put together
+
+| Part | Where | Notes |
+| --- | --- | --- |
+| Contact details, hours, launch switch, navigation | `src/config/site.ts` | Edit once, used everywhere. Empty values are hidden on the site |
+| Town pages | `src/data/areas.ts` | One entry per page at `/areas/<slug>`. Added to the footer and sitemap automatically |
+| Hire catalogue | `src/lib/catalogue.ts`, `src/pages/hire/` | Categories and equipment from Supabase, rendered on demand |
+| Example equipment | `src/data/seed.ts` | Only used while Supabase is not connected |
+| Enquiry form | `src/components/EnquiryForm.astro` | Posts to `/api/enquiry` |
+| Booking request form | `src/components/BookingForm.astro` | Posts to `/api/enquiry`. A request, not a live booking |
+| Form handler | `src/pages/api/enquiry.ts`, `src/lib/enquiries.ts` | Checks the submission and emails it through Resend. Nothing is stored |
+| Blog pages | `src/pages/blog/` | Rendered on demand from Supabase |
+| Blog editor | `src/pages/admin/`, `src/scripts/admin.ts` | Private, not indexed |
+| Structured data | `src/lib/schema.ts` | LocalBusiness, breadcrumbs, Service, BlogPosting |
+| Chat assistant | `src/components/ChatWidget.astro` | Empty mount point, switched on in `site.ts` |
+| Database | `supabase/drafts/` | Draft migrations, not applied |
+
+Fixed pages (about, contact, areas list, legal) are prerendered to static HTML.
+Anything that reads from Supabase (home, catalogue, town pages, blog,
+`sitemap.xml`, `rss.xml`) is rendered on demand by a Netlify function and cached
+at the edge for a minute, so an edit in the admin is live without a rebuild.
+
+## Enquiry emails (Resend)
+
+Both forms post to `/api/enquiry`, a Netlify function that checks the
+submission and sends it as an email through Resend. The visitor's address is
+set as the reply-to, so the client just hits reply. Nothing is saved anywhere.
+
+Three environment variables, in Netlify and in `.env` for local testing:
+
+| Variable | What it is |
+| --- | --- |
+| `RESEND_API_KEY` | Secret. A Resend API key with sending access. Never prefix it with `PUBLIC_` and never commit it |
+| `ENQUIRY_TO_EMAIL` | Where enquiries are delivered. Several addresses can be separated with commas |
+| `ENQUIRY_FROM_EMAIL` | The sender, on a domain verified in Resend, for example `Hoddesdon Plant Hire website <enquiries@hoddesdonplant.co.uk>` |
+
+If any of the three is missing, or Resend refuses the email, the visitor is
+sent to `/enquiry-not-sent`, which asks them to call instead, and the reason is
+written to the Netlify function log. Spam protection is a hidden honeypot field
+and length limits. There is no CAPTCHA.
+
+## The launch switch
+
+`launched` in `src/config/site.ts` is `false`. While it is, every page carries
+`noindex` and `robots.txt` blocks all crawlers, so the unfinished site cannot
+appear in Google even if it is deployed. Set it to `true` on launch day.
+
+## Deploying to Netlify
+
+1. Push this folder to a Git repository and connect it in Netlify. `netlify.toml`
+   sets the build command, publish folder and Node version.
+   Astro needs Node 22.23.4 or newer, locally and on Netlify.
+2. Once the Supabase tables exist, add `PUBLIC_SUPABASE_URL` and
+   `PUBLIC_SUPABASE_PUBLISHABLE_KEY` in Netlify and redeploy. Use the
+   publishable key only. Never add the secret or service role key.
+3. Set up the enquiry emails (see below), then send a test of both forms from
+   the deployed site.
+4. Point the domain at the Netlify site and enable HTTPS.
+5. On launch day set `launched: true`, deploy, then add the site to Google
+   Search Console and submit `/sitemap.xml`.

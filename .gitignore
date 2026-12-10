@@ -1,0 +1,14 @@
+node_modules/
+dist/
+.astro/
+.netlify/
+.env
+.env.*
+!.env.example
+.DS_Store
+
+# Screenshots Claude sent during the build
+Claude outputs/
+
+# Files Claude could not delete from the Mac. Safe to remove.
+_to_delete/

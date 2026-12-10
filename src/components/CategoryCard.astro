@@ -1,0 +1,27 @@
+---
+import type { HireCategory } from '../lib/catalogue';
+
+interface Props {
+  category: HireCategory;
+  headingLevel?: 'h2' | 'h3';
+}
+
+const { category, headingLevel: Heading = 'h3' } = Astro.props;
+---
+
+<a class="card" href={`/hire/${category.slug}`}>
+  <div class="card__media">
+    {
+      category.image_url ? (
+        <img src={category.image_url} alt={category.image_alt ?? ''} width="640" height="480" loading="lazy" decoding="async" />
+      ) : (
+        <span aria-hidden="true">Photo to follow</span>
+      )
+    }
+  </div>
+  <div class="card__body">
+    <Heading class="card__title">{category.name}</Heading>
+    {category.summary && <p class="card__meta">{category.summary}</p>}
+  </div>
+  <span class="card__more">See {category.name.toLowerCase()}</span>
+</a>

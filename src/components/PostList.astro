@@ -1,0 +1,32 @@
+---
+import { formatDate, type Post } from '../lib/posts';
+
+interface Props {
+  posts: Post[];
+  headingLevel?: 'h2' | 'h3';
+}
+
+const { posts, headingLevel: Heading = 'h2' } = Astro.props;
+---
+
+<ul class="post-list">
+  {
+    posts.map((post) => (
+      <li>
+        <a class={`post-row ${post.cover_image_url ? 'post-row--image' : ''}`} href={`/blog/${post.slug}`}>
+          <p class="small muted">
+            {post.published_at && <time datetime={post.published_at}>{formatDate(post.published_at)}</time>}
+            {post.category && <span><br />{post.category.name}</span>}
+          </p>
+          <div class="stack">
+            <Heading>{post.title}</Heading>
+            {post.excerpt && <p class="measure muted">{post.excerpt}</p>}
+          </div>
+          {post.cover_image_url && (
+            <img src={post.cover_image_url} alt={post.cover_image_alt ?? ''} width="480" height="320" loading="lazy" />
+          )}
+        </a>
+      </li>
+    ))
+  }
+</ul>

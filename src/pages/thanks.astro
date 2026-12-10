@@ -1,0 +1,20 @@
+---
+import Base from '../layouts/Base.astro';
+import PageHero from '../components/PageHero.astro';
+import { site } from '../config/site';
+---
+
+<Base title="Enquiry sent" description={`Your enquiry has been sent to ${site.name}.`} noindex>
+  <PageHero title="Enquiry sent" lede="Thanks for getting in touch. We will call or email you back as soon as we can." />
+  <section class="section">
+    <div class="wrap stack">
+      <p class="measure">
+        If it is urgent, call <a href={`tel:${site.contact.phoneHref}`}>{site.contact.phoneDisplay}</a>.
+      </p>
+      <div class="btn-row">
+        <a class="btn" href="/hire">Back to hire equipment</a>
+        <a class="btn btn--ghost" href="/">Home</a>
+      </div>
+    </div>
+  </section>
+</Base>

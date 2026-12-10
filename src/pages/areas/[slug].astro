@@ -1,0 +1,110 @@
+---
+import Base from '../../layouts/Base.astro';
+import PageHero from '../../components/PageHero.astro';
+import CategoryCard from '../../components/CategoryCard.astro';
+import EnquiryForm from '../../components/EnquiryForm.astro';
+import { site, mapsUrl } from '../../config/site';
+import { areas, getArea } from '../../data/areas';
+import { listCategories } from '../../lib/catalogue';
+import { setContentCacheHeaders } from '../../lib/cache';
+import { breadcrumbSchema } from '../../lib/schema';
+
+// The town copy is fixed (src/data/areas.ts) but the category links come from
+// the catalogue, so the page is rendered on demand to keep them current.
+export const prerender = false;
+
+const slug = Astro.params.slug ?? '';
+const area = getArea(slug);
+const categories = area ? await listCategories() : [];
+
+setContentCacheHeaders(Astro.response.headers);
+if (!area) Astro.response.status = 404;
+
+const crumbs = [
+  { label: 'Areas we cover', href: '/areas' },
+  { label: area?.name ?? 'Area', href: `/areas/${slug}` },
+];
+---
+
+{
+  area ? (
+    <Base
+      title={`Plant and Tool Hire in ${area.name}`}
+      description={`${area.summary} Mini diggers, dumpers, landscaping equipment and tools from ${site.name}.`}
+      schema={[breadcrumbSchema(crumbs)]}
+    >
+      <PageHero title={`Plant and tool hire in ${area.name}`} lede={area.summary} crumbs={crumbs} />
+
+      <section class="section">
+        <div class="wrap split split--wide-first">
+          <div class="stack">
+            {area.intro.map((p) => <p class="measure">{p}</p>)}
+            {area.journeyNote && <p class="measure">{area.journeyNote}</p>}
+          </div>
+          <dl class="facts">
+            <div>
+              <dt>Depot</dt>
+              <dd>
+                {site.address.street}, {site.address.town}, {site.address.postcode}<br />
+                <a href={mapsUrl} rel="noopener">Open in Google Maps</a>
+              </dd>
+            </div>
+            <div>
+              <dt>Phone</dt>
+              <dd><a href={`tel:${site.contact.phoneHref}`}>{site.contact.phoneDisplay}</a></dd>
+            </div>
+            {area.nearby.length > 0 && (
+              <div>
+                <dt>Also covering</dt>
+                <dd>{area.nearby.join(', ')}</dd>
+              </div>
+            )}
+          </dl>
+        </div>
+      </section>
+
+      {categories.length > 0 && (
+        <section class="section section--tint">
+          <div class="wrap stack-lg">
+            <h2>What you can hire in {area.name}</h2>
+            <ul class="card-grid">
+              {categories.map((c) => <li><CategoryCard category={c} /></li>)}
+            </ul>
+          </div>
+        </section>
+      )}
+
+      <section class="section">
+        <div class="wrap split split--even">
+          <div class="stack">
+            <h2>Ask about hire in {area.name}</h2>
+            <p class="measure">
+              Tell us the job, the equipment you have in mind and your dates. We will come back to you with
+              availability and a price.
+            </p>
+            <h3 style="margin-top: 2.5rem">Other areas</h3>
+            <ul class="pill-list">
+              {areas.filter((a) => a.slug !== area.slug).map((a) => <li><a href={`/areas/${a.slug}`}>{a.name}</a></li>)}
+            </ul>
+          </div>
+          <div class="panel">
+            <EnquiryForm subject={`Hire in ${area.name}`} />
+          </div>
+        </div>
+      </section>
+    </Base>
+  ) : (
+    <Base title="Area not found" description="This area page could not be found." noindex>
+      <PageHero
+        title="We cannot find that area"
+        lede="See the full list of towns we hire to."
+        crumbs={[{ label: 'Areas we cover', href: '/areas' }]}
+      />
+      <section class="section">
+        <div class="wrap">
+          <a class="btn" href="/areas">See all areas</a>
+        </div>
+      </section>
+    </Base>
+  )
+}

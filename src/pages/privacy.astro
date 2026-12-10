@@ -1,0 +1,67 @@
+---
+import Base from '../layouts/Base.astro';
+import PageHero from '../components/PageHero.astro';
+import { site, fullAddress } from '../config/site';
+import { breadcrumbSchema } from '../lib/schema';
+
+const crumbs = [{ label: 'Privacy', href: '/privacy' }];
+---
+
+<Base
+  title="Privacy Notice"
+  description={`How ${site.name} uses the details you send through this website.`}
+  schema={[breadcrumbSchema(crumbs)]}
+>
+  <PageHero title="Privacy notice" lede="What we do with the details you send us." crumbs={crumbs} />
+
+  <section class="section">
+    <div class="wrap">
+      <!-- FIRST DRAFT, NOT LEGAL ADVICE. The client must check the business name,
+           how long enquiries are kept and who else handles the data before launch. -->
+      <div class="prose">
+        <h2>Who we are</h2>
+        <p>{site.name}, {fullAddress()}. Phone {site.contact.phoneDisplay}.</p>
+
+        <h2>What we collect</h2>
+        <p>
+          When you send an enquiry or a booking request we receive the details you type into the form: your name,
+          phone number, email address, the equipment and dates you are asking about, where the job is and your
+          message.
+        </p>
+
+        <h2>Why we use it</h2>
+        <p>
+          To reply to you, check availability and arrange your hire. We do this because you have asked us to, and
+          because it is a necessary step before entering into a hire agreement with you.
+        </p>
+
+        <h2>Who else handles it</h2>
+        <ul>
+          <li>Netlify, which hosts this website.</li>
+          <li>Resend, which delivers the messages you send through our forms to our inbox.</li>
+          <li>Our email provider, which stores the messages we receive.</li>
+        </ul>
+        <p>We do not sell your details or pass them to anyone for marketing.</p>
+
+        <h2>How long we keep it</h2>
+        <p>
+          Enquiries that do not lead to a hire are deleted within 12 months. Records of hires are kept for as long
+          as the law requires for accounts and tax.
+        </p>
+
+        <h2>Cookies</h2>
+        <p>
+          This website does not use advertising or tracking cookies. The map on the contact page is provided by
+          Google and only loads if you choose to show it.
+        </p>
+
+        <h2>Your rights</h2>
+        <p>
+          You can ask for a copy of the details we hold about you, ask us to correct them or ask us to delete them.
+          Contact us using the details above. If you are unhappy with how we have handled your information you can
+          complain to the Information Commissioner's Office at ico.org.uk.
+        </p>
+      </div>
+    </div>
+  </section>
+</Base>

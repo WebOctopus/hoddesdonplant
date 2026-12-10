@@ -1,0 +1,42 @@
+---
+import Base from '../layouts/Base.astro';
+import PageHero from '../components/PageHero.astro';
+import { site } from '../config/site';
+import { breadcrumbSchema } from '../lib/schema';
+
+const crumbs = [{ label: 'Terms', href: '/terms' }];
+---
+
+<Base
+  title="Website and Hire Terms"
+  description={`Terms for using the ${site.name} website and for hiring equipment.`}
+  schema={[breadcrumbSchema(crumbs)]}
+>
+  <PageHero title="Terms" lede="Using this website and hiring from us." crumbs={crumbs} />
+
+  <section class="section">
+    <div class="wrap">
+      <!-- PLACEHOLDER. The hire terms section must be replaced with the client's
+           own conditions of hire (deposit, ID, damage, fuel, late return) before
+           launch. Nothing here should be invented on their behalf. -->
+      <div class="prose">
+        <h2>This website</h2>
+        <p>
+          The equipment, specifications and photographs shown here are a guide. Machines of the same size can
+          differ by make and model, and we will confirm exactly what you are getting when you book.
+        </p>
+        <p>
+          A booking request sent through this website is a request only. A hire is confirmed when we have spoken to
+          you and agreed the equipment, dates and price.
+        </p>
+
+        <h2>Conditions of hire</h2>
+        <p>
+          Our full conditions of hire are given to you when you book. Call
+          <a href={`tel:${site.contact.phoneHref}`}>{site.contact.phoneDisplay}</a> if you would like a copy
+          beforehand.
+        </p>
+      </div>
+    </div>
+  </section>
+</Base>

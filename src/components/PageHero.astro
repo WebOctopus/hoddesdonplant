@@ -1,0 +1,28 @@
+---
+interface Props {
+  title: string;
+  lede?: string;
+  crumbs?: { label: string; href: string }[];
+}
+
+const { title, lede, crumbs = [] } = Astro.props;
+const here = Astro.url.pathname.replace(/\.html$/, '').replace(/\/$/, '');
+---
+
+<div class="page-hero">
+  <div class="wrap page-hero__inner">
+    {
+      crumbs.length > 0 && (
+        <nav aria-label="Breadcrumb">
+          <ol class="crumbs">
+            <li><a href="/">Home</a></li>
+            {crumbs.map((c) => <li>{c.href === here ? <span aria-current="page">{c.label}</span> : <a href={c.href}>{c.label}</a>}</li>)}
+          </ol>
+        </nav>
+      )
+    }
+    <h1>{title}</h1>
+    {lede && <p class="lede">{lede}</p>}
+    <slot />
+  </div>
+</div>

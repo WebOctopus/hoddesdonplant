@@ -1,0 +1,473 @@
+---
+import Base from '../../layouts/Base.astro';
+import Logo from '../../components/Logo.astro';
+import { site } from '../../config/site';
+---
+
+<Base title="Blog editor" description={`Private blog editor for ${site.name}.`} noindex bare>
+  <div class="admin">
+    <header class="admin__bar">
+      <a class="brand admin__brand" href="/">
+        <Logo />
+        <span>Blog editor</span>
+      </a>
+      <div class="admin__bar-actions" data-signed-in hidden>
+        <span class="small muted" data-user-email></span>
+        <button class="btn btn--ghost btn--small" type="button" data-action="sign-out">Sign out</button>
+      </div>
+    </header>
+
+    <p class="admin__status" role="status" aria-live="polite" data-status hidden></p>
+
+    <section class="admin__panel" data-view="loading">
+      <p>Loading the editor.</p>
+    </section>
+
+    <section class="admin__panel" data-view="setup" hidden>
+      <h1>The editor is not connected yet</h1>
+      <p class="measure">
+        The website has not been given its Supabase details. Add PUBLIC_SUPABASE_URL and
+        PUBLIC_SUPABASE_PUBLISHABLE_KEY to the site's environment variables, then redeploy.
+      </p>
+    </section>
+
+    <section class="admin__panel admin__panel--narrow" data-view="login" hidden>
+      <h1>Sign in</h1>
+      <form data-form="login" class="stack">
+        <div class="field">
+          <label for="login-email">Email address</label>
+          <input id="login-email" name="email" type="email" autocomplete="username" required />
+        </div>
+        <div class="field">
+          <label for="login-password">Password</label>
+          <input id="login-password" name="password" type="password" autocomplete="current-password" required />
+        </div>
+        <div class="btn-row">
+          <button class="btn" type="submit">Sign in</button>
+          <button class="btn btn--ghost" type="button" data-action="forgot">Email me a reset link</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="admin__panel admin__panel--narrow" data-view="recover" hidden>
+      <h1>Choose a new password</h1>
+      <form data-form="recover" class="stack">
+        <div class="field">
+          <label for="new-password">
+            New password{' '}
+            <span class="hint">At least 10 characters.</span>
+          </label>
+          <input id="new-password" name="password" type="password" autocomplete="new-password" minlength="10" required />
+        </div>
+        <div class="btn-row">
+          <button class="btn" type="submit">Save password</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="admin__panel admin__panel--narrow" data-view="denied" hidden>
+      <h1>This account cannot edit the blog</h1>
+      <p class="measure">
+        You are signed in, but this account has not been given editor access. Ask your web developer
+        to enable it, then sign out and back in.
+      </p>
+    </section>
+
+    <section class="admin__panel" data-view="list" hidden>
+      <div class="admin__heading">
+        <h1>Articles</h1>
+        <button class="btn" type="button" data-action="new">Write a new article</button>
+      </div>
+      <p class="muted" data-list-empty hidden>
+        There are no articles yet. Write the first one and it will appear on the blog as soon as you publish it.
+      </p>
+      <ul class="admin__list" data-list></ul>
+    </section>
+
+    <section class="admin__panel" data-view="editor" hidden>
+      <div class="admin__heading">
+        <button class="btn btn--ghost btn--small" type="button" data-action="back">Back to articles</button>
+        <p class="small muted" data-post-state></p>
+      </div>
+
+      <form data-form="post" class="admin__editor" novalidate>
+        <div class="admin__main stack">
+          <div class="field">
+            <label for="post-title">Title</label>
+            <input id="post-title" name="title" type="text" maxlength="140" required />
+          </div>
+
+          <div class="field">
+            <label for="post-excerpt">
+              Summary{' '}
+              <span class="hint">One or two sentences. Shown on the blog page and in Google results.</span>
+            </label>
+            <textarea id="post-excerpt" name="excerpt" maxlength="300" rows="3"></textarea>
+          </div>
+
+          <div class="field">
+            <span class="admin__label" id="body-label">Article</span>
+            <div class="admin__toolbar" role="toolbar" aria-label="Formatting">
+              <button type="button" data-cmd="h2">Heading</button>
+              <button type="button" data-cmd="h3">Subheading</button>
+              <button type="button" data-cmd="bold">Bold</button>
+              <button type="button" data-cmd="italic">Italic</button>
+              <button type="button" data-cmd="bullet">Bullet list</button>
+              <button type="button" data-cmd="ordered">Numbered list</button>
+              <button type="button" data-cmd="quote">Quote</button>
+              <button type="button" data-cmd="link">Link</button>
+              <button type="button" data-cmd="image">Image</button>
+              <button type="button" data-cmd="undo">Undo</button>
+              <button type="button" data-cmd="redo">Redo</button>
+            </div>
+            <div class="admin__inline" data-inline="link" hidden>
+              <label for="link-url">Link address</label>
+              <input id="link-url" type="url" placeholder="https://" />
+              <button class="btn btn--small" type="button" data-action="apply-link">Add link</button>
+              <button class="btn btn--ghost btn--small" type="button" data-action="remove-link">Remove link</button>
+            </div>
+            <div class="admin__inline" data-inline="image" hidden>
+              <label for="image-alt">Describe the image for people who cannot see it</label>
+              <input id="image-alt" type="text" maxlength="200" />
+              <button class="btn btn--small" type="button" data-action="insert-image">Insert image</button>
+              <button class="btn btn--ghost btn--small" type="button" data-action="cancel-image">Cancel</button>
+            </div>
+            <input type="file" accept="image/jpeg,image/png,image/webp" data-file="body" hidden />
+            <div class="admin__body prose" data-editor aria-labelledby="body-label"></div>
+          </div>
+        </div>
+
+        <aside class="admin__side stack">
+          <div class="btn-row">
+            <button class="btn" type="button" data-action="publish">Publish</button>
+            <button class="btn btn--ghost" type="button" data-action="save-draft">Save draft</button>
+          </div>
+          <p class="small"><a href="#" data-view-link hidden rel="noopener" target="_blank">View on the website</a></p>
+
+          <div class="field">
+            <label for="post-slug">
+              Web address{' '}
+              <span class="hint">{new URL(site.url).host}/blog/your-address. Lower case letters, numbers and hyphens.</span>
+            </label>
+            <input id="post-slug" name="slug" type="text" maxlength="90" pattern="[a-z0-9]+(-[a-z0-9]+)*" required />
+          </div>
+
+          <div class="field">
+            <label for="post-category">Category</label>
+            <select id="post-category" name="category_id">
+              <option value="">No category</option>
+            </select>
+          </div>
+          <div class="admin__inline admin__inline--stacked">
+            <label for="new-category">Add a category</label>
+            <input id="new-category" type="text" maxlength="40" />
+            <button class="btn btn--ghost btn--small" type="button" data-action="add-category">Add</button>
+          </div>
+
+          <div class="field">
+            <span class="admin__label">Cover image</span>
+            <img data-cover-preview alt="" hidden />
+            <input type="file" accept="image/jpeg,image/png,image/webp" data-file="cover" hidden />
+            <div class="btn-row">
+              <button class="btn btn--ghost btn--small" type="button" data-action="choose-cover">Choose image</button>
+              <button class="btn btn--ghost btn--small" type="button" data-action="remove-cover" hidden>Remove</button>
+            </div>
+          </div>
+          <div class="field">
+            <label for="post-cover-alt">Cover image description</label>
+            <input id="post-cover-alt" name="cover_image_alt" type="text" maxlength="200" />
+          </div>
+
+          <div class="field">
+            <label for="post-author">Author</label>
+            <input id="post-author" name="author_name" type="text" maxlength="80" />
+          </div>
+
+          <details class="admin__seo">
+            <summary>Google settings (optional)</summary>
+            <div class="field">
+              <label for="post-seo-title">
+                Search title{' '}
+                <span class="hint">Leave empty to use the article title. Aim for under 60 characters.</span>
+              </label>
+              <input id="post-seo-title" name="seo_title" type="text" maxlength="70" />
+            </div>
+            <div class="field">
+              <label for="post-seo-description">
+                Search description{' '}
+                <span class="hint">Leave empty to use the summary. Aim for under 160 characters.</span>
+              </label>
+              <textarea id="post-seo-description" name="seo_description" maxlength="200" rows="3"></textarea>
+            </div>
+          </details>
+
+          <div class="admin__danger">
+            <button class="btn btn--ghost btn--small" type="button" data-action="unpublish" hidden>Unpublish</button>
+            <button class="btn btn--ghost btn--small" type="button" data-action="delete" hidden>Delete article</button>
+          </div>
+        </aside>
+      </form>
+    </section>
+  </div>
+</Base>
+
+<style is:global>
+  .admin__brand {
+    gap: 0.9rem;
+    font-weight: 700;
+  }
+
+  .admin {
+    max-width: 78rem;
+    margin-inline: auto;
+    padding: 0 var(--gutter) 5rem;
+  }
+
+  .admin h1 {
+    font-size: var(--step-3);
+  }
+
+  .admin__bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    min-height: 4.75rem;
+    border-bottom: 1px solid var(--line);
+    margin-bottom: 2.5rem;
+  }
+
+  .admin__bar-actions {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+  }
+
+  .admin__bar-actions[hidden],
+  .admin [hidden] {
+    display: none !important;
+  }
+
+  .admin__status {
+    position: sticky;
+    top: 0.75rem;
+    z-index: 5;
+    padding: 0.9rem 1.25rem;
+    margin-bottom: 1.5rem;
+    border-left: 4px solid var(--accent);
+    background: var(--tint);
+    font-weight: 600;
+  }
+
+  .admin__status[data-kind='error'] {
+    border-left-color: #b00020;
+    background: #fdecef;
+  }
+
+  .admin__panel > * + * {
+    margin-top: 1.5rem;
+  }
+
+  .admin__panel--narrow {
+    max-width: 30rem;
+  }
+
+  .admin__heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+
+  .admin__list {
+    list-style: none;
+    padding: 0;
+    margin-bottom: 0;
+    border-top: 2px solid var(--ink);
+  }
+
+  .admin__list li {
+    display: grid;
+    gap: 0.5rem 1.5rem;
+    padding-block: 1.1rem;
+    border-bottom: 1px solid var(--line);
+  }
+
+  @media (min-width: 44rem) {
+    .admin__list li {
+      grid-template-columns: 1fr 8rem 10rem auto;
+      align-items: center;
+    }
+  }
+
+  .admin__list strong {
+    font-family: var(--font-display);
+    font-stretch: 90%;
+    font-size: var(--step-1);
+    line-height: 1.15;
+  }
+
+  .admin__badge {
+    font-size: var(--step--1);
+    font-weight: 650;
+  }
+
+  .admin__badge[data-status='published'] {
+    color: var(--accent);
+  }
+
+  .admin__editor {
+    display: grid;
+    gap: 2.5rem;
+  }
+
+  @media (min-width: 62rem) {
+    .admin__editor {
+      grid-template-columns: minmax(0, 1fr) 21rem;
+      align-items: start;
+    }
+
+    .admin__side {
+      position: sticky;
+      top: 5rem;
+    }
+  }
+
+  .admin__label {
+    display: block;
+    font-weight: 650;
+    margin-bottom: 0.4rem;
+  }
+
+  .admin__toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.35rem;
+    padding: 0.5rem;
+    border: 2px solid var(--ink);
+    border-bottom: 0;
+    border-radius: 6px 6px 0 0;
+    background: var(--tint);
+  }
+
+  .admin__toolbar button {
+    padding: 0.35rem 0.7rem;
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    background: #fff;
+    color: var(--ink);
+    font: inherit;
+    font-size: var(--step--1);
+    font-weight: 550;
+    cursor: pointer;
+  }
+
+  .admin__toolbar button[aria-pressed='true'] {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: #fff;
+  }
+
+  .admin__body {
+    border: 2px solid var(--ink);
+    border-radius: 0 0 6px 6px;
+    background: #fff;
+  }
+
+  .admin__body .tiptap {
+    min-height: 26rem;
+    padding: 1.25rem 1.5rem;
+    outline: none;
+  }
+
+  .admin__body .tiptap > * + * {
+    margin-top: 1.1rem;
+  }
+
+  .admin__body .tiptap h2 {
+    font-size: var(--step-2);
+    margin-top: 2.25rem;
+  }
+
+  .admin__body .tiptap h3 {
+    margin-top: 1.75rem;
+  }
+
+  .admin__body .tiptap img {
+    border-radius: 6px;
+  }
+
+  .admin__body .tiptap img.ProseMirror-selectednode {
+    outline: 3px solid var(--accent);
+  }
+
+  .admin__body:focus-within {
+    outline: 3px solid var(--accent);
+    outline-offset: 3px;
+  }
+
+  .admin__inline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.75rem;
+    border: 2px solid var(--ink);
+    border-bottom: 0;
+    background: #fff;
+    font-size: var(--step--1);
+  }
+
+  .admin__inline input {
+    flex: 1 1 14rem;
+    padding: 0.5rem 0.7rem;
+    border: 2px solid var(--ink);
+    border-radius: 6px;
+    font: inherit;
+  }
+
+  .admin__inline--stacked {
+    border: 0;
+    padding: 0;
+  }
+
+  .admin__inline--stacked label {
+    flex-basis: 100%;
+    font-weight: 650;
+  }
+
+  .admin__side img {
+    width: 100%;
+    aspect-ratio: 3 / 2;
+    object-fit: cover;
+    border-radius: 6px;
+    margin-bottom: 0.75rem;
+  }
+
+  .admin__seo {
+    border-top: 1px solid var(--line);
+    padding-top: 1rem;
+  }
+
+  .admin__seo summary {
+    font-weight: 650;
+    cursor: pointer;
+  }
+
+  .admin__seo .field {
+    margin-top: 1rem;
+  }
+
+  .admin__danger {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--line);
+  }
+</style>
+
+<script>
+  import '../../scripts/admin.ts';
+</script>

@@ -1,0 +1,49 @@
+---
+// PLACEHOLDER LOGO. A plain text wordmark built from the brand tokens.
+// When the real logo is ready, replace the markup below with the SVG (inline
+// is best, so it stays sharp and needs no extra request) and keep the same
+// `variant` prop so the header and footer both still work.
+import { site } from '../config/site';
+
+interface Props {
+  /** "dark" for light backgrounds (header), "light" for dark ones (footer). */
+  variant?: 'dark' | 'light';
+}
+
+const { variant = 'dark' } = Astro.props;
+---
+
+<span class={`logo logo--${variant}`} aria-label={site.name} role="img">
+  <span class="logo__top" aria-hidden="true">Hoddesdon</span>
+  <span class="logo__bottom" aria-hidden="true">Plant Hire</span>
+</span>
+
+<style>
+  .logo {
+    display: inline-grid;
+    gap: 0.2rem;
+    font-family: var(--font-display);
+    font-weight: var(--display-weight);
+    line-height: 1;
+    text-transform: uppercase;
+  }
+
+  .logo__top {
+    font-size: 1.35rem;
+    letter-spacing: -0.01em;
+    color: var(--dark);
+  }
+
+  .logo__bottom {
+    justify-self: start;
+    padding: 0.2rem 0.45rem;
+    background: var(--accent);
+    color: var(--accent-ink);
+    font-size: 0.8rem;
+    letter-spacing: 0.08em;
+  }
+
+  .logo--light .logo__top {
+    color: var(--paper);
+  }
+</style>
