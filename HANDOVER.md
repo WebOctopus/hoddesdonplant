@@ -87,6 +87,7 @@ Applied:
 | SG-20261211-01 | `20261211101400_secure_baseline` | Secure baseline. Nothing new is reachable through the API until a migration grants it, RLS switches on for every new table, new views run as the caller, and the `private` and `backup` schemas exist. Also stops anyone calling Supabase's original `public.rls_auto_enable()`. Security advisor clean afterwards. |
 | SG-20261211-02 | `20261211102445_blog_public_site` | Blog: `blog_categories`, `blog_posts`, the `blog-images` bucket and the shared `private.set_updated_at()` trigger. The First Place EMS blog SQL without its `private` schema lines. Tested after applying as a visitor, a signed-in non-editor and an editor. |
 | SG-20261211-03 | `20261211104404_hire_catalogue` | Hire catalogue: `hire_categories`, `hire_products` and the `hire-images` bucket. Visitors see a product only while both it and its category are published, so putting a category back to draft hides everything in it. Tested after applying as a visitor, a signed-in non-editor and an editor. |
+| SG-20261211-05 | `20261211133838_photo_library` | Photos library: `hire_media` lists every equipment photo by its original file name (unique, ignoring capitals) so editors share one library and spreadsheet imports can refer to photos by name. Any editor may now delete any equipment photo, not only their own. Tested after applying as a visitor, a signed-in non-editor and an editor. |
 
 Their dry runs and rollbacks are in `supabase/dryruns/` and `supabase/rollbacks/`.
 The rollbacks have not been tested.
