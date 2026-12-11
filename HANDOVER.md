@@ -101,10 +101,14 @@ Written 10 December 2026, updated 11 December 2026 (spreadsheet import and bulk 
 - First Netlify deploy (11 December): every page rendered on demand failed
   with a 500, because Netlify's function runtime refused to load
   `sanitize-html`'s ES-module-only dependencies (ERR_REQUIRE_ESM). The build
-  now bundles them (see `bundleSanitizer` in `astro.config.mjs`). The built
-  function was run locally with the same restriction, and the home page,
-  catalogue, blog, a town page and the sitemap all returned 200. `npm run dev`
-  is unaffected.
+  now bundles `sanitize-html` and its whole dependency tree, read from
+  `node_modules` (see `bundleSanitizer` in `astro.config.mjs`). Bundling only
+  part of the tree left packages that Netlify did not ship ("Cannot find
+  module"), so the check is an isolated copy of the built function, with no
+  access to the project's `node_modules` and with require() of ES modules
+  switched off: the home page, catalogue, a category, blog, a town page and
+  the sitemap all returned 200, and descriptions were still cleaned.
+  `npm run dev` is unaffected.
 
 Not checked, because it needs a deployed site or a database:
 

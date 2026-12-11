@@ -1,38 +1,52 @@
 import { defineConfig, envField } from 'astro/config';
 import netlify from '@astrojs/netlify';
 
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
 /**
  * sanitize-html (which cleans blog and equipment descriptions) is an older
- * CommonJS package that require()s htmlparser2 and escape-string-regexp, which
- * are now ES modules only, as are htmlparser2's own dom* and entities packages.
- * Netlify's function runtime refuses a require() of an ES module
+ * CommonJS package that require()s htmlparser2 and friends, which are now ES
+ * modules only. Netlify's function runtime refuses a require() of an ES module
  * (ERR_REQUIRE_ESM), so every page rendered on demand failed with a 500.
- * Bundling them into the site's own code at build time removes those run-time
- * require() calls. Only for `astro build`: the dev server runs them as they are,
- * and breaks if asked to bundle them. Re-check if sanitize-html is upgraded.
+ *
+ * The fix is to bundle sanitize-html and everything it depends on into the
+ * site's own code at build time. It has to be the whole tree: anything left out
+ * is loaded with a run-time require() that Netlify's packager cannot see, so it
+ * is not shipped and the function fails with "Cannot find module".
+ * The tree is read from node_modules, so it stays right when packages change.
+ * Only for `astro build`: the dev server runs them as they are, and breaks if
+ * asked to bundle them.
  */
+function dependencyTree(root) {
+  const names = new Set();
+  const seen = new Set();
+  const visit = (name, fromDir) => {
+    for (let dir = fromDir; ; dir = dirname(dir)) {
+      const manifest = join(dir, 'node_modules', name, 'package.json');
+      if (existsSync(manifest)) {
+        if (seen.has(manifest)) return;
+        seen.add(manifest);
+        names.add(name);
+        const deps = JSON.parse(readFileSync(manifest, 'utf8')).dependencies ?? {};
+        for (const dep of Object.keys(deps)) visit(dep, dirname(manifest));
+        return;
+      }
+      if (dirname(dir) === dir) throw new Error(`bundleSanitizer: cannot find ${name}`);
+    }
+  };
+  visit(root, dirname(fileURLToPath(import.meta.url)));
+  return [...names];
+}
+
 function bundleSanitizer() {
   return {
     name: 'bundle-sanitizer-for-netlify',
     hooks: {
       'astro:config:setup': ({ command, updateConfig }) => {
         if (command !== 'build') return;
-        updateConfig({
-          vite: {
-            ssr: {
-              noExternal: [
-                'sanitize-html',
-                'htmlparser2',
-                'escape-string-regexp',
-                'domhandler',
-                'domutils',
-                'dom-serializer',
-                'domelementtype',
-                'entities',
-              ],
-            },
-          },
-        });
+        updateConfig({ vite: { ssr: { noExternal: dependencyTree('sanitize-html') } } });
       },
     },
   };
