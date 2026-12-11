@@ -1,7 +1,7 @@
 # Handover notes
 
 What the scaffold contains, what was checked, and what still needs a person.
-Written 10 December 2026.
+Written 10 December 2026, updated 11 December 2026.
 
 ## 1. What is built
 
@@ -53,8 +53,8 @@ Not checked, because it needs a deployed site or a database:
 - **AI chat assistant.** Left until last, as planned.
 - **Photos.** Every image slot shows "Photo to follow".
 - **Open Graph share image.** None set, so shared links show no picture.
-- **Netlify site.** Not created. The GitHub repository exists
-  (WebOctopus/hoddesdonplant) but nothing has been pushed to it yet.
+- **Netlify site.** Not created. The code is on GitHub
+  (WebOctopus/hoddesdonplant), ready to connect.
 - **Resend.** Needs an API key, a verified sending domain and the three
   environment variables (see README). The client's own domain cannot be
   verified until its DNS is back under control, so a domain you already have
@@ -62,28 +62,37 @@ Not checked, because it needs a deployed site or a database:
 
 ## 4. Supabase
 
-Jamie has created the Supabase project. Nothing has been applied to it, and it
-is not on the guardian register yet.
+Project `keldfmxlrujiufucpmnn`, on the guardian register as a build project
+with the "public site" access model.
 
-`supabase/drafts/` holds two draft migrations with rollbacks:
+Applied:
+
+| Change | Migration | What it did |
+| --- | --- | --- |
+| SG-20261211-01 | `20261211101400_secure_baseline` | Secure baseline. Nothing new is reachable through the API until a migration grants it, RLS switches on for every new table, new views run as the caller, and the `private` and `backup` schemas exist. Also stops anyone calling Supabase's original `public.rls_auto_enable()`. Security advisor clean afterwards. |
+
+Its dry run and rollback are in `supabase/dryruns/` and `supabase/rollbacks/`.
+The rollback has not been tested.
+
+Still in `supabase/drafts/`, not applied:
 
 | File | What it creates |
 | --- | --- |
 | `01_blog_public_site.sql` | Blog tables and image bucket. The SQL approved and applied for First Place EMS, unchanged apart from the header and `create or replace` on the shared trigger function |
 | `02_hire_catalogue.sql` | `hire_categories`, `hire_products` and a `hire-images` bucket, with row level security on the same pattern as the blog |
 
-Draft 02 is new SQL and has not been run against any database. It needs a dry
-run as a visitor, a signed-in non-editor and an editor before it is approved.
+Both drafts revoke all access to the `private` schema from signed-in users,
+which would undo part of the baseline. That line comes out before either is
+dry-run. Draft 02 is new SQL and has not been run against any database. It
+needs a dry run as a visitor, a signed-in non-editor and an editor before it
+is approved.
 
-To move forward, Jamie needs to:
+Still needed from Jamie:
 
-1. Add the project to the guardian register as a build project with the
-   "public site" access model.
-2. Approve each draft with a change ID after the dry run.
+1. Approve each draft with its own change ID after its dry run.
+2. Create two test logins (auto-confirm, fake `@example.invalid` addresses)
+   and send their user IDs, for the isolation sweep.
 3. Create the client's login and give it editor access, as on First Place EMS.
-
-The secure baseline migration is not included: its tested SQL lives in the
-guardian reference file, which was not available (the same as on First Place EMS).
 
 ## 5. Waiting on the client
 
