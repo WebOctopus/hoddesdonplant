@@ -48,10 +48,12 @@ the tokens, so it should not need touching for a rebrand.
 | Booking request form | `src/components/BookingForm.astro` | Posts to `/api/enquiry`. A request, not a live booking |
 | Form handler | `src/pages/api/enquiry.ts`, `src/lib/enquiries.ts` | Checks the submission and emails it through Resend. Nothing is stored |
 | Blog pages | `src/pages/blog/` | Rendered on demand from Supabase |
-| Blog editor | `src/pages/admin/`, `src/scripts/admin.ts` | Private, not indexed |
+| Equipment editor | `src/pages/admin/index.astro`, `src/scripts/admin-equipment.ts` | Private, at /admin. Categories and equipment |
+| Blog editor | `src/pages/admin/blog.astro`, `src/scripts/admin-blog.ts` | Private, at /admin/blog |
+| Editor sign-in and uploads | `src/components/AdminShell.astro`, `src/scripts/admin-core.ts`, `src/styles/admin.css` | Shared by both editors. Not indexed |
 | Structured data | `src/lib/schema.ts` | LocalBusiness, breadcrumbs, Service, BlogPosting |
 | Chat assistant | `src/components/ChatWidget.astro` | Empty mount point, switched on in `site.ts` |
-| Database | `supabase/drafts/` | Draft migrations, not applied |
+| Database | `supabase/migrations/` | Applied migrations. Dry runs and rollbacks sit beside them in `supabase/dryruns/` and `supabase/rollbacks/` |
 
 Fixed pages (about, contact, areas list, legal) are prerendered to static HTML.
 Anything that reads from Supabase (home, catalogue, town pages, blog,

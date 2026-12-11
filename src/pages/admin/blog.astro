@@ -1,0 +1,146 @@
+---
+import AdminShell from '../../components/AdminShell.astro';
+import { site } from '../../config/site';
+---
+
+<AdminShell title="Blog editor" current="blog">
+  <section class="admin__panel" data-view="list" hidden>
+    <div class="admin__heading">
+      <h1>Articles</h1>
+      <button class="btn" type="button" data-action="new">Write a new article</button>
+    </div>
+    <p class="muted" data-list-empty hidden>
+      There are no articles yet. Write the first one and it will appear on the blog as soon as you publish it.
+    </p>
+    <ul class="admin__list" data-list></ul>
+  </section>
+
+  <section class="admin__panel" data-view="editor" hidden>
+    <div class="admin__heading">
+      <button class="btn btn--ghost btn--small" type="button" data-action="back">Back to articles</button>
+      <p class="small muted" data-post-state></p>
+    </div>
+
+    <form data-form="post" class="admin__editor" novalidate>
+      <div class="admin__main stack">
+        <div class="field">
+          <label for="post-title">Title</label>
+          <input id="post-title" name="title" type="text" maxlength="140" required />
+        </div>
+
+        <div class="field">
+          <label for="post-excerpt">
+            Summary{' '}
+            <span class="hint">One or two sentences. Shown on the blog page and in Google results.</span>
+          </label>
+          <textarea id="post-excerpt" name="excerpt" maxlength="300" rows="3"></textarea>
+        </div>
+
+        <div class="field">
+          <span class="admin__label" id="body-label">Article</span>
+          <div class="admin__toolbar" role="toolbar" aria-label="Formatting">
+            <button type="button" data-cmd="h2">Heading</button>
+            <button type="button" data-cmd="h3">Subheading</button>
+            <button type="button" data-cmd="bold">Bold</button>
+            <button type="button" data-cmd="italic">Italic</button>
+            <button type="button" data-cmd="bullet">Bullet list</button>
+            <button type="button" data-cmd="ordered">Numbered list</button>
+            <button type="button" data-cmd="quote">Quote</button>
+            <button type="button" data-cmd="link">Link</button>
+            <button type="button" data-cmd="image">Image</button>
+            <button type="button" data-cmd="undo">Undo</button>
+            <button type="button" data-cmd="redo">Redo</button>
+          </div>
+          <div class="admin__inline" data-inline="link" hidden>
+            <label for="link-url">Link address</label>
+            <input id="link-url" type="url" placeholder="https://" />
+            <button class="btn btn--small" type="button" data-action="apply-link">Add link</button>
+            <button class="btn btn--ghost btn--small" type="button" data-action="remove-link">Remove link</button>
+          </div>
+          <div class="admin__inline" data-inline="image" hidden>
+            <label for="image-alt">Describe the image for people who cannot see it</label>
+            <input id="image-alt" type="text" maxlength="200" />
+            <button class="btn btn--small" type="button" data-action="insert-image">Insert image</button>
+            <button class="btn btn--ghost btn--small" type="button" data-action="cancel-image">Cancel</button>
+          </div>
+          <input type="file" accept="image/jpeg,image/png,image/webp" data-file="body" hidden />
+          <div class="admin__body prose" data-editor aria-labelledby="body-label"></div>
+        </div>
+      </div>
+
+      <aside class="admin__side stack">
+        <div class="btn-row">
+          <button class="btn" type="button" data-action="publish">Publish</button>
+          <button class="btn btn--ghost" type="button" data-action="save-draft">Save draft</button>
+        </div>
+        <p class="small"><a href="#" data-view-link hidden rel="noopener" target="_blank">View on the website</a></p>
+
+        <div class="field">
+          <label for="post-slug">
+            Web address{' '}
+            <span class="hint">{new URL(site.url).host}/blog/your-address. Lower case letters, numbers and hyphens.</span>
+          </label>
+          <input id="post-slug" name="slug" type="text" maxlength="90" pattern="[a-z0-9]+(-[a-z0-9]+)*" required />
+        </div>
+
+        <div class="field">
+          <label for="post-category">Category</label>
+          <select id="post-category" name="category_id">
+            <option value="">No category</option>
+          </select>
+        </div>
+        <div class="admin__inline admin__inline--stacked">
+          <label for="new-category">Add a category</label>
+          <input id="new-category" type="text" maxlength="40" />
+          <button class="btn btn--ghost btn--small" type="button" data-action="add-category">Add</button>
+        </div>
+
+        <div class="field">
+          <span class="admin__label">Cover image</span>
+          <img data-cover-preview alt="" hidden />
+          <input type="file" accept="image/jpeg,image/png,image/webp" data-file="cover" hidden />
+          <div class="btn-row">
+            <button class="btn btn--ghost btn--small" type="button" data-action="choose-cover">Choose image</button>
+            <button class="btn btn--ghost btn--small" type="button" data-action="remove-cover" hidden>Remove</button>
+          </div>
+        </div>
+        <div class="field">
+          <label for="post-cover-alt">Cover image description</label>
+          <input id="post-cover-alt" name="cover_image_alt" type="text" maxlength="200" />
+        </div>
+
+        <div class="field">
+          <label for="post-author">Author</label>
+          <input id="post-author" name="author_name" type="text" maxlength="80" />
+        </div>
+
+        <details class="admin__seo">
+          <summary>Google settings (optional)</summary>
+          <div class="field">
+            <label for="post-seo-title">
+              Search title{' '}
+              <span class="hint">Leave empty to use the article title. Aim for under 60 characters.</span>
+            </label>
+            <input id="post-seo-title" name="seo_title" type="text" maxlength="70" />
+          </div>
+          <div class="field">
+            <label for="post-seo-description">
+              Search description{' '}
+              <span class="hint">Leave empty to use the summary. Aim for under 160 characters.</span>
+            </label>
+            <textarea id="post-seo-description" name="seo_description" maxlength="200" rows="3"></textarea>
+          </div>
+        </details>
+
+        <div class="admin__danger">
+          <button class="btn btn--ghost btn--small" type="button" data-action="unpublish" hidden>Unpublish</button>
+          <button class="btn btn--ghost btn--small" type="button" data-action="delete" hidden>Delete article</button>
+        </div>
+      </aside>
+    </form>
+  </section>
+</AdminShell>
+
+<script>
+  import '../../scripts/admin-blog.ts';
+</script>

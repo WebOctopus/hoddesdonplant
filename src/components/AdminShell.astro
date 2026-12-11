@@ -1,0 +1,103 @@
+---
+// The frame both private editors share: the top bar with the section links,
+// the status line, and the sign-in screens. Each editor puts its own views in
+// the slot and starts them with startAdmin() from src/scripts/admin-core.ts.
+import Base from '../layouts/Base.astro';
+import Logo from './Logo.astro';
+import { site } from '../config/site';
+import '../styles/admin.css';
+
+interface Props {
+  title: string;
+  current: 'equipment' | 'blog';
+}
+
+const { title, current } = Astro.props;
+
+const sections = [
+  { id: 'equipment', href: '/admin', label: 'Equipment' },
+  { id: 'blog', href: '/admin/blog', label: 'Blog' },
+];
+---
+
+<Base title={title} description={`Private editor for ${site.name}.`} noindex bare>
+  <div class="admin">
+    <header class="admin__bar">
+      <a class="brand admin__brand" href="/">
+        <Logo />
+        <span>Editor</span>
+      </a>
+      <nav class="admin__nav" aria-label="Editor sections" data-admin-nav data-signed-in hidden>
+        {
+          sections.map((section) => (
+            <a href={section.href} aria-current={section.id === current ? 'page' : undefined}>
+              {section.label}
+            </a>
+          ))
+        }
+      </nav>
+      <div class="admin__bar-actions" data-signed-in hidden>
+        <span class="small muted" data-user-email></span>
+        <button class="btn btn--ghost btn--small" type="button" data-action="sign-out">Sign out</button>
+      </div>
+    </header>
+
+    <p class="admin__status" role="status" aria-live="polite" data-status hidden></p>
+
+    <section class="admin__panel" data-view="loading">
+      <p>Loading the editor.</p>
+    </section>
+
+    <section class="admin__panel" data-view="setup" hidden>
+      <h1>The editor is not connected yet</h1>
+      <p class="measure">
+        The website has not been given its Supabase details. Add PUBLIC_SUPABASE_URL and
+        PUBLIC_SUPABASE_PUBLISHABLE_KEY to the site's environment variables, then redeploy.
+      </p>
+    </section>
+
+    <section class="admin__panel admin__panel--narrow" data-view="login" hidden>
+      <h1>Sign in</h1>
+      <form data-form="login" class="stack">
+        <div class="field">
+          <label for="login-email">Email address</label>
+          <input id="login-email" name="email" type="email" autocomplete="username" required />
+        </div>
+        <div class="field">
+          <label for="login-password">Password</label>
+          <input id="login-password" name="password" type="password" autocomplete="current-password" required />
+        </div>
+        <div class="btn-row">
+          <button class="btn" type="submit">Sign in</button>
+          <button class="btn btn--ghost" type="button" data-action="forgot">Email me a reset link</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="admin__panel admin__panel--narrow" data-view="recover" hidden>
+      <h1>Choose a new password</h1>
+      <form data-form="recover" class="stack">
+        <div class="field">
+          <label for="new-password">
+            New password{' '}
+            <span class="hint">At least 10 characters.</span>
+          </label>
+          <input id="new-password" name="password" type="password" autocomplete="new-password" minlength="10" required />
+        </div>
+        <div class="btn-row">
+          <button class="btn" type="submit">Save password</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="admin__panel admin__panel--narrow" data-view="denied" hidden>
+      <h1>This account cannot use the editor</h1>
+      <p class="measure">
+        You are signed in, but this account has not been given editor access. Ask your web developer
+        to enable it, then sign out and back in.
+      </p>
+    </section>
+
+    <slot />
+  </div>
+</Base>

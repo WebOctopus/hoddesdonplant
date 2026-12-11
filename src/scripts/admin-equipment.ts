@@ -1,0 +1,818 @@
+// The private equipment editor at /admin: hire categories and the equipment in
+// them. It talks to Supabase directly from the browser using the signed-in
+// editor's own session. What an editor may do is enforced by row level security
+// in the database, not by this file. The limits below match the database, so a
+// save is refused here, in plain words, before the database would refuse it.
+
+import {
+  Problem,
+  createRichText,
+  formatDateTime,
+  slugify,
+  startAdmin,
+  type Admin,
+  type RichText,
+} from './admin-core';
+
+type Status = 'draft' | 'published';
+
+interface CategoryRow {
+  id: string;
+  slug: string;
+  name: string;
+  summary: string | null;
+  intro: string | null;
+  image_url: string | null;
+  image_alt: string | null;
+  sort_order: number;
+  status: Status;
+  seo_title: string | null;
+  seo_description: string | null;
+  updated_at: string | null;
+}
+
+interface Spec {
+  label: string;
+  value: string;
+}
+
+interface Photo {
+  url: string;
+  alt: string;
+}
+
+interface ProductRow {
+  id: string;
+  category_id: string;
+  slug: string;
+  title: string;
+  make: string | null;
+  model: string | null;
+  summary: string | null;
+  description_html: string;
+  specs: Spec[];
+  suited_for: string[];
+  images: Photo[];
+  price_from: string | null;
+  featured: boolean;
+  sort_order: number;
+  status: Status;
+  seo_title: string | null;
+  seo_description: string | null;
+  updated_at: string | null;
+}
+
+type ProductListRow = Pick<
+  ProductRow,
+  'id' | 'category_id' | 'slug' | 'title' | 'make' | 'model' | 'status' | 'featured' | 'sort_order' | 'updated_at'
+>;
+
+const BUCKET = 'hire-images';
+
+const CATEGORY_COLUMNS =
+  'id, slug, name, summary, intro, image_url, image_alt, sort_order, status, seo_title, seo_description, updated_at';
+const PRODUCT_LIST_COLUMNS = 'id, category_id, slug, title, make, model, status, featured, sort_order, updated_at';
+const PRODUCT_COLUMNS =
+  'id, category_id, slug, title, make, model, summary, description_html, specs, suited_for, images, price_from, featured, sort_order, status, seo_title, seo_description, updated_at';
+
+// The same limits as the check constraints in the hire catalogue migration.
+const LIMIT = {
+  categorySlug: 60,
+  productSlug: 90,
+  description: 100_000,
+  specs: 40,
+  specLabel: 60,
+  specValue: 120,
+  suited: 20,
+  suitedItem: 60,
+  photos: 12,
+};
+
+const CATEGORY_MESSAGES = {
+  '23505': 'Another category already uses that web address. Change it and save again.',
+  '23503':
+    'This category still has equipment in it. Move that equipment to another category, or delete it, then try again.',
+};
+
+const PRODUCT_MESSAGES = {
+  '23505': 'Another piece of equipment already uses that web address. Change it and save again.',
+  '23503': 'That category no longer exists. Choose another one and save again.',
+};
+
+// Filled in by start(); startAdmin() calls it once an editor is signed in.
+let loadList: () => Promise<void> = async () => {};
+
+const admin = startAdmin({
+  editorViews: ['list', 'category', 'product'],
+  home: () => loadList(),
+});
+
+if (admin) start(admin);
+
+function start(admin: Admin): void {
+  const { scope, q, notify, run, supabase } = admin;
+  const dirty = admin.dirty;
+
+  // ---------- elements ----------
+
+  const productsEl = q<HTMLUListElement>('[data-products]');
+  const productsEmptyEl = q('[data-products-empty]');
+  const categoriesEl = q<HTMLUListElement>('[data-categories]');
+  const categoriesEmptyEl = q('[data-categories-empty]');
+  const filterSelect = q<HTMLSelectElement>('#filter-category');
+
+  const categoryForm = q<HTMLFormElement>('[data-form="category"]');
+  const categoryStateEl = q('[data-category-state]');
+  const categoryLink = q<HTMLAnchorElement>('[data-category-link]');
+  const categoryPreview = q<HTMLImageElement>('[data-category-preview]');
+  const categoryFile = q<HTMLInputElement>('[data-file="category"]');
+  const categoryRemoveImage = q<HTMLButtonElement>('[data-action="category-remove-image"]');
+  const categoryPublish = q<HTMLButtonElement>('[data-action="category-publish"]');
+  const categoryDraft = q<HTMLButtonElement>('[data-action="category-draft"]');
+  const categoryUnpublish = q<HTMLButtonElement>('[data-action="category-unpublish"]');
+  const categoryDelete = q<HTMLButtonElement>('[data-action="category-delete"]');
+
+  const productForm = q<HTMLFormElement>('[data-form="product"]');
+  const productStateEl = q('[data-product-state]');
+  const productLink = q<HTMLAnchorElement>('[data-product-link]');
+  const productHiddenNote = q('[data-product-hidden-note]');
+  const productCategory = q<HTMLSelectElement>('#product-category');
+  const productPublish = q<HTMLButtonElement>('[data-action="product-publish"]');
+  const productDraft = q<HTMLButtonElement>('[data-action="product-draft"]');
+  const productUnpublish = q<HTMLButtonElement>('[data-action="product-unpublish"]');
+  const productDelete = q<HTMLButtonElement>('[data-action="product-delete"]');
+  const specsEl = q<HTMLUListElement>('[data-specs]');
+  const photosEl = q<HTMLUListElement>('[data-photos]');
+  const photosEmptyEl = q('[data-photos-empty]');
+  const photosFile = q<HTMLInputElement>('[data-file="photos"]');
+  const specTemplate = q<HTMLTemplateElement>('[data-spec-template]');
+  const photoTemplate = q<HTMLTemplateElement>('[data-photo-template]');
+
+  const categoryField = <T extends HTMLInputElement | HTMLTextAreaElement>(name: string) =>
+    categoryForm.elements.namedItem(name) as T;
+  const productField = <T extends HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(name: string) =>
+    productForm.elements.namedItem(name) as T;
+
+  // ---------- state ----------
+
+  let categories: CategoryRow[] = [];
+  let products: ProductListRow[] = [];
+  let currentCategory: CategoryRow | null = null;
+  let currentProduct: ProductRow | null = null;
+  let categoryImage: string | null = null;
+  let specs: Spec[] = [];
+  let photos: Photo[] = [];
+  let filling = false;
+  let slugTouched = false;
+  let description: RichText | null = null;
+  let armedTimer: number | undefined;
+
+  const markDirty = () => {
+    if (!filling) dirty.value = true;
+  };
+
+  // ---------- small helpers ----------
+
+  const text = (value: string | null | undefined) => (value ?? '').trim();
+  const orNull = (value: string) => (value.trim() ? value.trim() : null);
+
+  function wholeNumber(input: HTMLInputElement): number {
+    const n = Math.round(Number(input.value));
+    return Number.isFinite(n) ? Math.min(9999, Math.max(0, n)) : 0;
+  }
+
+  function badge(status: Status | 'hidden', label?: string): HTMLSpanElement {
+    const el = document.createElement('span');
+    el.className = 'admin__badge';
+    el.dataset.status = status;
+    el.textContent = label ?? (status === 'published' ? 'Published' : 'Draft');
+    return el;
+  }
+
+  function listItem(title: string, sub: string, status: HTMLElement, updated: string | null, onEdit: () => void) {
+    const item = document.createElement('li');
+    const name = document.createElement('strong');
+    name.textContent = title;
+    if (sub) {
+      const subEl = document.createElement('span');
+      subEl.className = 'admin__sub';
+      subEl.textContent = sub;
+      name.append(subEl);
+    }
+    const when = document.createElement('span');
+    when.className = 'small muted';
+    when.textContent = updated ? `Updated ${formatDateTime(updated)}` : '';
+    const actions = document.createElement('span');
+    actions.className = 'btn-row';
+    const edit = document.createElement('button');
+    edit.type = 'button';
+    edit.className = 'btn btn--ghost btn--small';
+    edit.textContent = 'Edit';
+    edit.addEventListener('click', onEdit);
+    actions.append(edit);
+    item.append(name, status, when, actions);
+    return item;
+  }
+
+  const categoryById = (id: string) => categories.find((c) => c.id === id) ?? null;
+
+  function arm(button: HTMLButtonElement, label: string, reset: () => void): boolean {
+    if (button.dataset.armed === 'yes') {
+      window.clearTimeout(armedTimer);
+      return true;
+    }
+    button.dataset.armed = 'yes';
+    button.textContent = label;
+    window.clearTimeout(armedTimer);
+    armedTimer = window.setTimeout(reset, 5000);
+    return false;
+  }
+
+  function leaveEditor(): boolean {
+    if (dirty.value && !window.confirm('You have unsaved changes. Leave without saving?')) return false;
+    dirty.value = false;
+    return true;
+  }
+
+  // ---------- list ----------
+
+  async function fetchCategories(): Promise<void> {
+    const { data, error } = await supabase
+      .from('hire_categories')
+      .select(CATEGORY_COLUMNS)
+      .order('sort_order')
+      .order('name');
+    if (error) throw error;
+    categories = (data ?? []) as CategoryRow[];
+  }
+
+  loadList = async function (): Promise<void> {
+    const [{ data, error }] = await Promise.all([
+      supabase.from('hire_products').select(PRODUCT_LIST_COLUMNS).order('sort_order').order('title'),
+      fetchCategories(),
+    ]);
+    if (error) throw error;
+    products = (data ?? []) as ProductListRow[];
+    currentCategory = null;
+    currentProduct = null;
+    renderFilter();
+    renderProducts();
+    renderCategories();
+    admin.show('list');
+  };
+
+  function renderFilter(): void {
+    const selected = filterSelect.value;
+    const all = document.createElement('option');
+    all.value = '';
+    all.textContent = 'All categories';
+    filterSelect.replaceChildren(
+      all,
+      ...categories.map((category) => {
+        const option = document.createElement('option');
+        option.value = category.id;
+        option.textContent = category.status === 'draft' ? `${category.name} (draft)` : category.name;
+        return option;
+      }),
+    );
+    filterSelect.value = categoryById(selected) ? selected : '';
+  }
+
+  function renderProducts(): void {
+    const order = new Map(categories.map((c, i) => [c.id, i]));
+    const shown = products
+      .filter((p) => !filterSelect.value || p.category_id === filterSelect.value)
+      .sort(
+        (a, b) =>
+          (order.get(a.category_id) ?? 0) - (order.get(b.category_id) ?? 0) ||
+          a.sort_order - b.sort_order ||
+          a.title.localeCompare(b.title),
+      );
+    productsEmptyEl.hidden = shown.length > 0;
+    productsEl.replaceChildren(
+      ...shown.map((product) => {
+        const category = categoryById(product.category_id);
+        const sub = [
+          category?.name,
+          [product.make, product.model].filter(Boolean).join(' '),
+          product.featured ? 'On the home page' : '',
+        ]
+          .filter(Boolean)
+          .join(' · ');
+        const hidden = product.status === 'published' && category?.status !== 'published';
+        return listItem(
+          product.title,
+          sub,
+          hidden ? badge('hidden', 'Hidden: category is a draft') : badge(product.status),
+          product.updated_at,
+          () => void run(() => openProduct(product.id)),
+        );
+      }),
+    );
+  }
+
+  function renderCategories(): void {
+    categoriesEmptyEl.hidden = categories.length > 0;
+    categoriesEl.replaceChildren(
+      ...categories.map((category) => {
+        const count = products.filter((p) => p.category_id === category.id).length;
+        return listItem(
+          category.name,
+          count === 1 ? '1 piece of equipment' : `${count} pieces of equipment`,
+          badge(category.status),
+          category.updated_at,
+          () => void run(() => openCategory(category.id), CATEGORY_MESSAGES),
+        );
+      }),
+    );
+  }
+
+  filterSelect.addEventListener('change', renderProducts);
+
+  q('[data-action="new-product"]').addEventListener('click', () => void run(() => openProduct(null)));
+  q('[data-action="new-category"]').addEventListener('click', () => void run(() => openCategory(null)));
+
+  scope.querySelectorAll<HTMLButtonElement>('[data-action="back"]').forEach((button) => {
+    button.addEventListener('click', () => {
+      if (leaveEditor()) void run(loadList);
+    });
+  });
+
+  // ---------- categories ----------
+
+  function setCategoryImage(url: string | null): void {
+    categoryImage = url;
+    categoryPreview.hidden = !url;
+    if (url) categoryPreview.src = url;
+    else categoryPreview.removeAttribute('src');
+    categoryRemoveImage.hidden = !url;
+  }
+
+  async function openCategory(id: string | null): Promise<void> {
+    let row: CategoryRow | null = null;
+    if (id) {
+      const { data, error } = await supabase.from('hire_categories').select(CATEGORY_COLUMNS).eq('id', id).single();
+      if (error) throw error;
+      row = data as CategoryRow;
+    }
+
+    filling = true;
+    currentCategory = row;
+    slugTouched = Boolean(row);
+    categoryField<HTMLInputElement>('name').value = row?.name ?? '';
+    categoryField<HTMLInputElement>('slug').value = row?.slug ?? '';
+    categoryField<HTMLTextAreaElement>('summary').value = row?.summary ?? '';
+    categoryField<HTMLTextAreaElement>('intro').value = row?.intro ?? '';
+    categoryField<HTMLInputElement>('sort_order').value = String(row?.sort_order ?? (categories.length + 1) * 10);
+    categoryField<HTMLInputElement>('image_alt').value = row?.image_alt ?? '';
+    categoryField<HTMLInputElement>('seo_title').value = row?.seo_title ?? '';
+    categoryField<HTMLTextAreaElement>('seo_description').value = row?.seo_description ?? '';
+    setCategoryImage(row?.image_url ?? null);
+    filling = false;
+    dirty.value = false;
+
+    refreshCategoryState();
+    admin.show('category');
+    categoryField<HTMLInputElement>('name').focus();
+  }
+
+  function refreshCategoryState(): void {
+    const published = currentCategory?.status === 'published';
+    categoryPublish.textContent = published ? 'Save changes' : 'Publish';
+    categoryDraft.hidden = published;
+    categoryUnpublish.hidden = !published;
+    categoryDelete.hidden = !currentCategory;
+    categoryDelete.textContent = 'Delete category';
+    categoryDelete.dataset.armed = '';
+    categoryLink.hidden = !published;
+    if (published && currentCategory) categoryLink.href = `/hire/${currentCategory.slug}`;
+
+    if (!currentCategory) categoryStateEl.textContent = 'New category, not saved yet';
+    else if (published) categoryStateEl.textContent = `Published, last saved ${formatDateTime(currentCategory.updated_at)}`;
+    else categoryStateEl.textContent = `Draft, last saved ${formatDateTime(currentCategory.updated_at)}`;
+  }
+
+  categoryForm.addEventListener('submit', (event) => event.preventDefault());
+
+  categoryForm.addEventListener('input', (event) => {
+    if (filling) return;
+    dirty.value = true;
+    const target = event.target as HTMLInputElement;
+    if (target.name === 'slug') slugTouched = true;
+    if (target.name === 'name' && !slugTouched) {
+      categoryField<HTMLInputElement>('slug').value = slugify(target.value, LIMIT.categorySlug);
+    }
+  });
+
+  categoryField<HTMLInputElement>('slug').addEventListener('blur', (event) => {
+    const input = event.currentTarget as HTMLInputElement;
+    input.value = slugify(input.value, LIMIT.categorySlug);
+  });
+
+  q('[data-action="category-choose-image"]').addEventListener('click', () => categoryFile.click());
+
+  categoryFile.addEventListener('change', () => {
+    const file = categoryFile.files?.[0];
+    categoryFile.value = '';
+    if (!file) return;
+    void run(async () => {
+      notify('Uploading the picture.');
+      setCategoryImage(await admin.uploadImage(BUCKET, file));
+      dirty.value = true;
+      notify('Picture added. Save the category to keep it.');
+    });
+  });
+
+  categoryRemoveImage.addEventListener('click', () => {
+    setCategoryImage(null);
+    dirty.value = true;
+  });
+
+  async function saveCategory(status: Status): Promise<void> {
+    const nameInput = categoryField<HTMLInputElement>('name');
+    const slugInput = categoryField<HTMLInputElement>('slug');
+    const summaryInput = categoryField<HTMLTextAreaElement>('summary');
+    const name = text(nameInput.value);
+    const slug = slugify(slugInput.value || name, LIMIT.categorySlug);
+
+    if (!name) {
+      nameInput.focus();
+      throw new Problem('Give the category a name before saving.');
+    }
+    if (!slug) {
+      slugInput.focus();
+      throw new Problem('Add a web address for the category.');
+    }
+    if (status === 'published' && !text(summaryInput.value)) {
+      summaryInput.focus();
+      throw new Problem('Add a one-sentence summary before publishing. Google shows it in search results.');
+    }
+
+    const wasPublished = currentCategory?.status === 'published';
+    const payload = {
+      name,
+      slug,
+      summary: orNull(summaryInput.value),
+      intro: orNull(categoryField<HTMLTextAreaElement>('intro').value),
+      image_url: categoryImage,
+      image_alt: orNull(categoryField<HTMLInputElement>('image_alt').value),
+      sort_order: wholeNumber(categoryField<HTMLInputElement>('sort_order')),
+      status,
+      seo_title: orNull(categoryField<HTMLInputElement>('seo_title').value),
+      seo_description: orNull(categoryField<HTMLTextAreaElement>('seo_description').value),
+    };
+
+    const request = currentCategory
+      ? supabase.from('hire_categories').update(payload).eq('id', currentCategory.id).select(CATEGORY_COLUMNS).single()
+      : supabase.from('hire_categories').insert(payload).select(CATEGORY_COLUMNS).single();
+    const { data, error } = await request;
+    if (error) throw error;
+
+    currentCategory = data as CategoryRow;
+    categories = [...categories.filter((c) => c.id !== currentCategory!.id), currentCategory];
+    slugInput.value = currentCategory.slug;
+    slugTouched = true;
+    dirty.value = false;
+    refreshCategoryState();
+
+    if (status === 'published' && !wasPublished) {
+      notify('Published. The category and its published equipment can take up to a minute to appear on the website.');
+    } else if (status === 'published') notify('Changes saved. They can take up to a minute to appear on the website.');
+    else if (wasPublished) notify('Unpublished. The category and everything in it are no longer on the website.');
+    else notify('Draft saved.');
+  }
+
+  categoryPublish.addEventListener('click', () => void run(() => saveCategory('published'), CATEGORY_MESSAGES));
+  categoryDraft.addEventListener('click', () => void run(() => saveCategory('draft'), CATEGORY_MESSAGES));
+  categoryUnpublish.addEventListener('click', () => void run(() => saveCategory('draft'), CATEGORY_MESSAGES));
+
+  categoryDelete.addEventListener('click', () => {
+    if (!currentCategory) return;
+    if (!arm(categoryDelete, 'Press again to delete for good', refreshCategoryState)) return;
+    const id = currentCategory.id;
+    void run(async () => {
+      refreshCategoryState();
+      const { error } = await supabase.from('hire_categories').delete().eq('id', id);
+      if (error) throw error;
+      dirty.value = false;
+      await loadList();
+      notify('Category deleted.');
+    }, CATEGORY_MESSAGES);
+  });
+
+  // ---------- equipment ----------
+
+  function renderCategoryOptions(selected: string): void {
+    productCategory.replaceChildren(
+      ...categories.map((category) => {
+        const option = document.createElement('option');
+        option.value = category.id;
+        option.textContent = category.status === 'draft' ? `${category.name} (draft)` : category.name;
+        return option;
+      }),
+    );
+    productCategory.value = selected;
+  }
+
+  function renderSpecs(): void {
+    specsEl.replaceChildren(
+      ...specs.map((spec, index) => {
+        const row = specTemplate.content.firstElementChild!.cloneNode(true) as HTMLLIElement;
+        const label = row.querySelector<HTMLInputElement>('[data-spec="label"]')!;
+        const value = row.querySelector<HTMLInputElement>('[data-spec="value"]')!;
+        label.value = spec.label;
+        value.value = spec.value;
+        label.addEventListener('input', () => (specs[index]!.label = label.value));
+        value.addEventListener('input', () => (specs[index]!.value = value.value));
+        wireMoves(row, index, specs, renderSpecs);
+        return row;
+      }),
+    );
+  }
+
+  function renderPhotos(): void {
+    photosEmptyEl.hidden = photos.length > 0;
+    photosEl.replaceChildren(
+      ...photos.map((photo, index) => {
+        const item = photoTemplate.content.firstElementChild!.cloneNode(true) as HTMLLIElement;
+        item.querySelector('img')!.src = photo.url;
+        item.querySelector<HTMLElement>('[data-photo-main]')!.hidden = index !== 0;
+        const alt = item.querySelector<HTMLInputElement>('[data-photo-alt]')!;
+        alt.value = photo.alt;
+        alt.addEventListener('input', () => {
+          photos[index]!.alt = alt.value;
+          markDirty();
+        });
+        wireMoves(item, index, photos, renderPhotos);
+        return item;
+      }),
+    );
+  }
+
+  function wireMoves<T>(row: HTMLElement, index: number, list: T[], render: () => void): void {
+    row.querySelectorAll<HTMLButtonElement>('[data-move]').forEach((button) => {
+      const move = button.dataset.move;
+      if (move === 'up') button.disabled = index === 0;
+      if (move === 'down') button.disabled = index === list.length - 1;
+      button.addEventListener('click', () => {
+        if (move === 'remove') list.splice(index, 1);
+        else {
+          const to = move === 'up' ? index - 1 : index + 1;
+          [list[index], list[to]] = [list[to]!, list[index]!];
+        }
+        markDirty();
+        render();
+      });
+    });
+  }
+
+  q('[data-action="add-spec"]').addEventListener('click', () => {
+    if (specs.length >= LIMIT.specs) {
+      notify(`There is room for ${LIMIT.specs} specifications. Remove one to add another.`, 'error');
+      return;
+    }
+    specs.push({ label: '', value: '' });
+    renderSpecs();
+    specsEl.querySelector<HTMLInputElement>('li:last-child [data-spec="label"]')?.focus();
+  });
+
+  q('[data-action="add-photos"]').addEventListener('click', () => {
+    if (photos.length >= LIMIT.photos) {
+      notify(`There is room for ${LIMIT.photos} photos. Remove one to add another.`, 'error');
+      return;
+    }
+    photosFile.click();
+  });
+
+  photosFile.addEventListener('change', () => {
+    const files = Array.from(photosFile.files ?? []);
+    photosFile.value = '';
+    if (!files.length) return;
+    const room = LIMIT.photos - photos.length;
+    const batch = files.slice(0, room);
+    void run(async () => {
+      for (const [i, file] of batch.entries()) {
+        notify(batch.length > 1 ? `Uploading photo ${i + 1} of ${batch.length}.` : 'Uploading the photo.');
+        photos.push({ url: await admin.uploadImage(BUCKET, file), alt: '' });
+        renderPhotos();
+        dirty.value = true;
+      }
+      const skipped = files.length - batch.length;
+      notify(
+        skipped > 0
+          ? `Added ${batch.length}. ${skipped} more did not fit: there is room for ${LIMIT.photos} photos.`
+          : 'Photos added. Describe each one, then save to keep them.',
+        skipped > 0 ? 'error' : 'info',
+      );
+    });
+  });
+
+  async function openProduct(id: string | null): Promise<void> {
+    await fetchCategories();
+    if (!categories.length) {
+      throw new Problem('Add a category first, for example "Mini diggers". Then you can add equipment to it.');
+    }
+
+    let row: ProductRow | null = null;
+    if (id) {
+      const { data, error } = await supabase.from('hire_products').select(PRODUCT_COLUMNS).eq('id', id).single();
+      if (error) throw error;
+      row = data as ProductRow;
+    }
+
+    description ??= createRichText(admin, q('[data-rich-text]'), markDirty);
+
+    filling = true;
+    currentProduct = row;
+    slugTouched = Boolean(row);
+    const defaultCategory = categoryById(filterSelect.value)?.id ?? categories[0]!.id;
+    renderCategoryOptions(row?.category_id ?? defaultCategory);
+    productField<HTMLInputElement>('title').value = row?.title ?? '';
+    productField<HTMLInputElement>('make').value = row?.make ?? '';
+    productField<HTMLInputElement>('model').value = row?.model ?? '';
+    productField<HTMLTextAreaElement>('summary').value = row?.summary ?? '';
+    productField<HTMLInputElement>('slug').value = row?.slug ?? '';
+    productField<HTMLInputElement>('price_from').value = row?.price_from ?? '';
+    productField<HTMLInputElement>('featured').checked = row?.featured ?? false;
+    productField<HTMLInputElement>('sort_order').value = String(row?.sort_order ?? 0);
+    productField<HTMLInputElement>('seo_title').value = row?.seo_title ?? '';
+    productField<HTMLTextAreaElement>('seo_description').value = row?.seo_description ?? '';
+    productField<HTMLTextAreaElement>('suited_for').value = (row?.suited_for ?? []).join('\n');
+    specs = (Array.isArray(row?.specs) ? row!.specs : []).map((s) => ({ label: s.label ?? '', value: s.value ?? '' }));
+    photos = (Array.isArray(row?.images) ? row!.images : []).map((p) => ({ url: p.url, alt: p.alt ?? '' }));
+    renderSpecs();
+    renderPhotos();
+    description.setHtml(row?.description_html ?? '');
+    filling = false;
+    dirty.value = false;
+
+    refreshProductState();
+    admin.show('product');
+    productField<HTMLInputElement>('title').focus();
+  }
+
+  function refreshProductState(): void {
+    const published = currentProduct?.status === 'published';
+    const category = currentProduct ? categoryById(currentProduct.category_id) : null;
+    const live = published && category?.status === 'published';
+
+    productPublish.textContent = published ? 'Save changes' : 'Publish';
+    productDraft.hidden = published;
+    productUnpublish.hidden = !published;
+    productDelete.hidden = !currentProduct;
+    productDelete.textContent = 'Delete equipment';
+    productDelete.dataset.armed = '';
+    productLink.hidden = !live;
+    if (live && currentProduct && category) productLink.href = `/hire/${category.slug}/${currentProduct.slug}`;
+    productHiddenNote.hidden = !(published && !live);
+
+    if (!currentProduct) productStateEl.textContent = 'New equipment, not saved yet';
+    else if (published) productStateEl.textContent = `Published, last saved ${formatDateTime(currentProduct.updated_at)}`;
+    else productStateEl.textContent = `Draft, last saved ${formatDateTime(currentProduct.updated_at)}`;
+  }
+
+  productForm.addEventListener('submit', (event) => event.preventDefault());
+
+  productForm.addEventListener('input', (event) => {
+    if (filling) return;
+    dirty.value = true;
+    const target = event.target as HTMLInputElement;
+    if (target.name === 'slug') slugTouched = true;
+    if (target.name === 'title' && !slugTouched) {
+      productField<HTMLInputElement>('slug').value = slugify(target.value, LIMIT.productSlug);
+    }
+  });
+
+  productForm.addEventListener('change', (event) => {
+    if ((event.target as HTMLInputElement).name === 'featured' || (event.target as HTMLElement) === productCategory) {
+      markDirty();
+    }
+  });
+
+  productField<HTMLInputElement>('slug').addEventListener('blur', (event) => {
+    const input = event.currentTarget as HTMLInputElement;
+    input.value = slugify(input.value, LIMIT.productSlug);
+  });
+
+  function readSpecs(): Spec[] {
+    const filled = specs
+      .map((s) => ({ label: s.label.trim(), value: s.value.trim() }))
+      .filter((s) => s.label || s.value);
+    if (filled.some((s) => !s.label || !s.value)) {
+      throw new Problem('Each specification needs a label and a value. Fill in or remove the half-empty one.');
+    }
+    if (filled.length > LIMIT.specs) throw new Problem(`There is room for ${LIMIT.specs} specifications.`);
+    if (filled.some((s) => s.label.length > LIMIT.specLabel || s.value.length > LIMIT.specValue)) {
+      throw new Problem('One of the specifications is too long. Shorten it and save again.');
+    }
+    return filled;
+  }
+
+  function readSuited(): string[] {
+    const items = [
+      ...new Set(
+        productField<HTMLTextAreaElement>('suited_for')
+          .value.split('\n')
+          .map((line) => line.trim())
+          .filter(Boolean),
+      ),
+    ];
+    if (items.length > LIMIT.suited) {
+      throw new Problem(`"Suited to" has room for ${LIMIT.suited} jobs. You have ${items.length}.`);
+    }
+    const long = items.find((item) => item.length > LIMIT.suitedItem);
+    if (long) throw new Problem(`"${long.slice(0, 30)}..." is too long for "Suited to". Keep each line under ${LIMIT.suitedItem} characters.`);
+    return items;
+  }
+
+  async function saveProduct(status: Status): Promise<void> {
+    const titleInput = productField<HTMLInputElement>('title');
+    const slugInput = productField<HTMLInputElement>('slug');
+    const summaryInput = productField<HTMLTextAreaElement>('summary');
+    const title = text(titleInput.value);
+    const slug = slugify(slugInput.value || title, LIMIT.productSlug);
+    const categoryId = productCategory.value;
+
+    if (!title) {
+      titleInput.focus();
+      throw new Problem('Give the equipment a name before saving.');
+    }
+    if (!categoryById(categoryId)) {
+      productCategory.focus();
+      throw new Problem('Choose a category for the equipment.');
+    }
+    if (!slug) {
+      slugInput.focus();
+      throw new Problem('Add a web address for the equipment.');
+    }
+    if (status === 'published' && !text(summaryInput.value)) {
+      summaryInput.focus();
+      throw new Problem('Add a short summary before publishing. Google shows it in search results.');
+    }
+
+    const descriptionHtml = description && !description.isEmpty() ? description.html() : '';
+    if (descriptionHtml.length > LIMIT.description) {
+      throw new Problem('The description is too long. Shorten it and save again.');
+    }
+
+    const wasPublished = currentProduct?.status === 'published';
+    const payload = {
+      category_id: categoryId,
+      slug,
+      title,
+      make: orNull(productField<HTMLInputElement>('make').value),
+      model: orNull(productField<HTMLInputElement>('model').value),
+      summary: orNull(summaryInput.value),
+      description_html: descriptionHtml,
+      specs: readSpecs(),
+      suited_for: readSuited(),
+      images: photos.map((p) => ({ url: p.url, alt: p.alt.trim() })),
+      price_from: orNull(productField<HTMLInputElement>('price_from').value),
+      featured: productField<HTMLInputElement>('featured').checked,
+      sort_order: wholeNumber(productField<HTMLInputElement>('sort_order')),
+      status,
+      seo_title: orNull(productField<HTMLInputElement>('seo_title').value),
+      seo_description: orNull(productField<HTMLTextAreaElement>('seo_description').value),
+    };
+
+    const request = currentProduct
+      ? supabase.from('hire_products').update(payload).eq('id', currentProduct.id).select(PRODUCT_COLUMNS).single()
+      : supabase.from('hire_products').insert(payload).select(PRODUCT_COLUMNS).single();
+    const { data, error } = await request;
+    if (error) throw error;
+
+    currentProduct = data as ProductRow;
+    slugInput.value = currentProduct.slug;
+    slugTouched = true;
+    dirty.value = false;
+    refreshProductState();
+
+    const category = categoryById(currentProduct.category_id);
+    const hiddenByCategory = category?.status !== 'published';
+    if (status === 'published' && hiddenByCategory) {
+      notify(`Saved as published, but "${category?.name ?? 'its category'}" is a draft, so it will not show until that category is published.`);
+    } else if (status === 'published' && !wasPublished) {
+      notify('Published. It can take up to a minute to appear on the website.');
+    } else if (status === 'published') notify('Changes saved. They can take up to a minute to appear on the website.');
+    else if (wasPublished) notify('Unpublished. It is now a draft and no longer on the website.');
+    else notify('Draft saved.');
+  }
+
+  productPublish.addEventListener('click', () => void run(() => saveProduct('published'), PRODUCT_MESSAGES));
+  productDraft.addEventListener('click', () => void run(() => saveProduct('draft'), PRODUCT_MESSAGES));
+  productUnpublish.addEventListener('click', () => void run(() => saveProduct('draft'), PRODUCT_MESSAGES));
+
+  productDelete.addEventListener('click', () => {
+    if (!currentProduct) return;
+    if (!arm(productDelete, 'Press again to delete for good', refreshProductState)) return;
+    const id = currentProduct.id;
+    void run(async () => {
+      refreshProductState();
+      const { error } = await supabase.from('hire_products').delete().eq('id', id);
+      if (error) throw error;
+      dirty.value = false;
+      await loadList();
+      notify('Equipment deleted.');
+    }, PRODUCT_MESSAGES);
+  });
+}

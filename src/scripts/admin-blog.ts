@@ -1,13 +1,13 @@
-// The private blog editor at /admin.
-// It talks to Supabase directly from the browser using the signed-in author's
-// own session. What an author may do is enforced by row level security in the
-// database, not by this file.
+// The private blog editor at /admin/blog.
+// It talks to Supabase directly from the browser using the signed-in editor's
+// own session. What an editor may do is enforced by row level security in the
+// database, not by this file. Signing in and image uploads live in admin-core.ts.
 
-import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js';
 import { Editor } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import Image from '@tiptap/extension-image';
 import { site } from '../config/site';
+import { formatDateTime, slugify, startAdmin, type Admin } from './admin-core';
 
 interface PostRow {
   id: string;
@@ -33,58 +33,23 @@ interface CategoryRow {
 }
 
 const BUCKET = 'blog-images';
-const MAX_IMAGE_WIDTH = 1600;
 const POST_COLUMNS =
   'id, slug, title, excerpt, content_html, cover_image_url, cover_image_alt, category_id, status, published_at, updated_at, seo_title, seo_description, author_name';
 
-const url = import.meta.env.PUBLIC_SUPABASE_URL;
-const key = import.meta.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+// Filled in by start(); startAdmin() calls it once an editor is signed in.
+let loadList: () => Promise<void> = async () => {};
 
-const root = document.querySelector<HTMLElement>('.admin');
+const admin = startAdmin({
+  editorViews: ['list', 'editor'],
+  home: () => loadList(),
+  messages: { '23505': 'Another article already uses that web address. Change it and save again.' },
+});
 
-if (root) {
-  if (!url || !key) {
-    showView(root, 'setup');
-  } else {
-    start(root, createClient(url, key));
-  }
-}
+if (admin) start(admin);
 
-function showView(scope: HTMLElement, name: string): void {
-  scope.querySelectorAll<HTMLElement>('[data-view]').forEach((view) => {
-    view.hidden = view.dataset.view !== name;
-  });
-  scope.dataset.current = name;
-}
+function start(admin: Admin): void {
+  const { scope, q, notify, run, supabase } = admin;
 
-function slugify(value: string): string {
-  return value
-    .toLowerCase()
-    .normalize('NFKD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-+|-+$/g, '')
-    .slice(0, 80)
-    .replace(/-+$/, '');
-}
-
-function formatDateTime(iso: string | null): string {
-  if (!iso) return '';
-  return new Intl.DateTimeFormat('en-GB', {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(new Date(iso));
-}
-
-function start(scope: HTMLElement, supabase: SupabaseClient): void {
-  const q = <T extends HTMLElement = HTMLElement>(selector: string) => scope.querySelector<T>(selector)!;
-
-  const statusEl = q('[data-status]');
-  const signedInEl = q('[data-signed-in]');
-  const emailEl = q('[data-user-email]');
   const listEl = q<HTMLUListElement>('[data-list]');
   const listEmptyEl = q('[data-list-empty]');
   const postForm = q<HTMLFormElement>('[data-form="post"]');
@@ -107,146 +72,19 @@ function start(scope: HTMLElement, supabase: SupabaseClient): void {
   const field = <T extends HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(name: string) =>
     postForm.elements.namedItem(name) as T;
 
-  let session: Session | null = null;
   let editor: Editor | null = null;
   let current: PostRow | null = null;
   let categories: CategoryRow[] = [];
   let coverUrl: string | null = null;
   let pendingImage: File | null = null;
-  let dirty = false;
   let filling = false;
   let slugTouched = false;
-  let recovering = false;
-  let busy = false;
-  let statusTimer: number | undefined;
   let deleteArmedTimer: number | undefined;
-
-  // ---------- status messages ----------
-
-  function notify(message: string, kind: 'info' | 'error' = 'info'): void {
-    statusEl.textContent = message;
-    statusEl.dataset.kind = kind;
-    statusEl.hidden = false;
-    window.clearTimeout(statusTimer);
-    if (kind === 'info') statusTimer = window.setTimeout(() => (statusEl.hidden = true), 7000);
-  }
-
-  function explain(error: { code?: string; message?: string }): string {
-    console.error(error);
-    const message = error.message ?? '';
-    if (error.code === '23505') return 'Another article already uses that web address. Change it and save again.';
-    if (error.code === '42501' || /row-level security|permission denied/i.test(message)) {
-      return 'This account is not allowed to do that. Sign out and back in. If it still fails, contact your web developer.';
-    }
-    if (/unsupported image type/i.test(message)) return 'That file type is not supported. Use a JPEG, PNG or WebP image.';
-    if (/payload too large|exceeded the maximum/i.test(message)) return 'That image is too large. Try a smaller one.';
-    return 'Something went wrong and it was not saved. Check your connection and try again.';
-  }
-
-  async function run(task: () => Promise<void>): Promise<void> {
-    if (busy) return;
-    busy = true;
-    scope.setAttribute('aria-busy', 'true');
-    try {
-      await task();
-    } catch (error) {
-      notify(explain(error as { code?: string; message?: string }), 'error');
-    } finally {
-      busy = false;
-      scope.removeAttribute('aria-busy');
-    }
-  }
-
-  // ---------- sign in ----------
-
-  const isEditor = (s: Session | null) => s?.user.app_metadata?.role === 'editor';
-
-  supabase.auth.onAuthStateChange((event, nextSession) => {
-    // Deferred so no other Supabase call runs inside the auth callback.
-    window.setTimeout(() => void handleAuth(event, nextSession), 0);
-  });
-
-  async function handleAuth(event: string, nextSession: Session | null): Promise<void> {
-    session = nextSession;
-    signedInEl.hidden = !session;
-    emailEl.textContent = session?.user.email ?? '';
-
-    if (event === 'PASSWORD_RECOVERY') {
-      recovering = true;
-      showView(scope, 'recover');
-      return;
-    }
-    if (!session) {
-      showView(scope, 'login');
-      return;
-    }
-    if (recovering) return;
-    if (!isEditor(session)) {
-      showView(scope, 'denied');
-      return;
-    }
-    const view = scope.dataset.current;
-    if (view !== 'list' && view !== 'editor') await run(loadList);
-  }
-
-  q<HTMLFormElement>('[data-form="login"]').addEventListener('submit', (event) => {
-    event.preventDefault();
-    const form = event.currentTarget as HTMLFormElement;
-    const data = new FormData(form);
-    void run(async () => {
-      const { error } = await supabase.auth.signInWithPassword({
-        email: String(data.get('email') ?? '').trim(),
-        password: String(data.get('password') ?? ''),
-      });
-      if (error) {
-        notify('That email address and password did not match. Try again.', 'error');
-        return;
-      }
-      statusEl.hidden = true;
-      form.reset();
-    });
-  });
-
-  q('[data-action="forgot"]').addEventListener('click', () => {
-    const email = q<HTMLInputElement>('#login-email').value.trim();
-    if (!email) {
-      notify('Enter your email address first, then press the reset button.', 'error');
-      return;
-    }
-    void run(async () => {
-      await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/admin` });
-      notify('If that address has an account, a reset link is on its way.');
-    });
-  });
-
-  q<HTMLFormElement>('[data-form="recover"]').addEventListener('submit', (event) => {
-    event.preventDefault();
-    const form = event.currentTarget as HTMLFormElement;
-    const password = String(new FormData(form).get('password') ?? '');
-    void run(async () => {
-      const { error } = await supabase.auth.updateUser({ password });
-      if (error) {
-        notify('That password was not accepted. Use at least 10 characters.', 'error');
-        return;
-      }
-      recovering = false;
-      form.reset();
-      notify('Password saved.');
-      if (isEditor(session)) await loadList();
-      else showView(scope, 'denied');
-    });
-  });
-
-  q('[data-action="sign-out"]').addEventListener('click', () => {
-    if (dirty && !window.confirm('You have unsaved changes. Sign out without saving?')) return;
-    dirty = false;
-    void supabase.auth.signOut();
-  });
 
   // ---------- article list ----------
 
-  async function loadList(): Promise<void> {
-    showView(scope, 'list');
+  loadList = async function (): Promise<void> {
+    admin.show('list');
     const { data, error } = await supabase
       .from('blog_posts')
       .select('id, slug, title, status, published_at, updated_at')
@@ -284,13 +122,13 @@ function start(scope: HTMLElement, supabase: SupabaseClient): void {
         return item;
       }),
     );
-  }
+  };
 
   q('[data-action="new"]').addEventListener('click', () => void run(() => openEditor(null)));
 
   q('[data-action="back"]').addEventListener('click', () => {
-    if (dirty && !window.confirm('You have unsaved changes. Leave without saving?')) return;
-    dirty = false;
+    if (admin.dirty.value && !window.confirm('You have unsaved changes. Leave without saving?')) return;
+    admin.dirty.value = false;
     void run(loadList);
   });
 
@@ -312,7 +150,7 @@ function start(scope: HTMLElement, supabase: SupabaseClient): void {
         attributes: { role: 'textbox', 'aria-multiline': 'true', 'aria-labelledby': 'body-label' },
       },
       onUpdate: () => {
-        if (!filling) dirty = true;
+        if (!filling) admin.dirty.value = true;
       },
       onTransaction: refreshToolbar,
     });
@@ -410,38 +248,6 @@ function start(scope: HTMLElement, supabase: SupabaseClient): void {
 
   // ---------- images ----------
 
-  async function prepareImage(file: File): Promise<Blob> {
-    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
-      throw new Error('Unsupported image type');
-    }
-    const bitmap = await createImageBitmap(file);
-    const scale = Math.min(1, MAX_IMAGE_WIDTH / bitmap.width);
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.round(bitmap.width * scale);
-    canvas.height = Math.round(bitmap.height * scale);
-    canvas.getContext('2d')!.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-    bitmap.close();
-    const toBlob = (type: string) => new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, 0.82));
-    const webp = await toBlob('image/webp');
-    if (webp && webp.type === 'image/webp') return webp;
-    const jpeg = await toBlob('image/jpeg');
-    if (!jpeg) throw new Error('Could not process the image');
-    return jpeg;
-  }
-
-  async function uploadImage(file: File): Promise<string> {
-    if (!session) throw new Error('Not signed in');
-    const blob = await prepareImage(file);
-    const extension = blob.type === 'image/webp' ? 'webp' : 'jpg';
-    const base = slugify(file.name.replace(/\.[^.]+$/, '')) || 'image';
-    // The first folder is the author's user id. Storage rules only allow uploads there.
-    const path = `${session.user.id}/${Date.now()}-${base}.${extension}`;
-    const { error } = await supabase.storage
-      .from(BUCKET)
-      .upload(path, blob, { contentType: blob.type, cacheControl: '31536000', upsert: false });
-    if (error) throw error;
-    return supabase.storage.from(BUCKET).getPublicUrl(path).data.publicUrl;
-  }
 
   bodyFileInput.addEventListener('change', () => {
     pendingImage = bodyFileInput.files?.[0] ?? null;
@@ -458,7 +264,7 @@ function start(scope: HTMLElement, supabase: SupabaseClient): void {
     if (!file) return;
     void run(async () => {
       notify('Uploading the image.');
-      const src = await uploadImage(file);
+      const src = await admin.uploadImage(BUCKET, file);
       ensureEditor().chain().focus().setImage({ src, alt: imageAltInput.value.trim() }).run();
       pendingImage = null;
       imagePanel.hidden = true;
@@ -487,15 +293,15 @@ function start(scope: HTMLElement, supabase: SupabaseClient): void {
     if (!file) return;
     void run(async () => {
       notify('Uploading the image.');
-      setCover(await uploadImage(file));
-      dirty = true;
+      setCover(await admin.uploadImage(BUCKET, file));
+      admin.dirty.value = true;
       notify('Cover image added. Save the article to keep it.');
     });
   });
 
   removeCoverButton.addEventListener('click', () => {
     setCover(null);
-    dirty = true;
+    admin.dirty.value = true;
   });
 
   // ---------- categories ----------
@@ -535,14 +341,15 @@ function start(scope: HTMLElement, supabase: SupabaseClient): void {
         .select('id, slug, name')
         .single();
       if (error) {
-        notify(error.code === '23505' ? 'That category already exists.' : explain(error), 'error');
+        if (error.code !== '23505') throw error;
+        notify('That category already exists.', 'error');
         return;
       }
       const created = data as CategoryRow;
       categories = [...categories, created].sort((a, b) => a.name.localeCompare(b.name));
       renderCategories(created.id);
       input.value = '';
-      dirty = true;
+      admin.dirty.value = true;
     });
   });
 
@@ -575,10 +382,10 @@ function start(scope: HTMLElement, supabase: SupabaseClient): void {
     imagePanel.hidden = true;
     pendingImage = null;
     filling = false;
-    dirty = false;
+    admin.dirty.value = false;
 
     refreshEditorState();
-    showView(scope, 'editor');
+    admin.show('editor');
     field<HTMLInputElement>('title').focus();
   }
 
@@ -601,7 +408,7 @@ function start(scope: HTMLElement, supabase: SupabaseClient): void {
 
   postForm.addEventListener('input', (event) => {
     if (filling) return;
-    dirty = true;
+    admin.dirty.value = true;
     const target = event.target as HTMLInputElement;
     if (target.name === 'slug') slugTouched = true;
     if (target.name === 'title' && !slugTouched) field<HTMLInputElement>('slug').value = slugify(target.value);
@@ -669,7 +476,7 @@ function start(scope: HTMLElement, supabase: SupabaseClient): void {
     current = data as PostRow;
     field<HTMLInputElement>('slug').value = current.slug;
     slugTouched = true;
-    dirty = false;
+    admin.dirty.value = false;
     refreshEditorState();
 
     if (status === 'published' && !wasPublished) notify('Published. It can take up to a minute to appear on the website.');
@@ -697,13 +504,9 @@ function start(scope: HTMLElement, supabase: SupabaseClient): void {
       const { error } = await supabase.from('blog_posts').delete().eq('id', id);
       if (error) throw error;
       current = null;
-      dirty = false;
+      admin.dirty.value = false;
       await loadList();
       notify('Article deleted.');
     });
-  });
-
-  window.addEventListener('beforeunload', (event) => {
-    if (dirty) event.preventDefault();
   });
 }

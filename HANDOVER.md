@@ -15,7 +15,16 @@ Written 10 December 2026, updated 11 December 2026.
 - Enquiry form and a "request to book" form on every equipment page. Both post
   to `/api/enquiry`, which emails them through Resend (email only, no CRM,
   nothing stored).
-- Blog and blog editor at /admin, ported from First Place EMS.
+- Private editor, one sign-in for both parts:
+  - /admin: equipment. Categories (name, summary, introduction, picture,
+    position, draft or published, Google settings) and equipment (category,
+    make and model, summary, formatted description, specifications table,
+    "suited to" list, up to 12 photos with descriptions and order, price text,
+    home-page feature, position, draft or published, Google settings). Every
+    box has the same limit as the database, and refusals are explained in
+    plain words.
+  - /admin/blog: the blog editor ported from First Place EMS, unchanged apart
+    from moving here.
 - SEO layer: titles and descriptions, canonical URLs, LocalBusiness,
   breadcrumb, Service and BlogPosting structured data, `sitemap.xml`,
   `rss.xml`, `robots.txt`, and a launch switch that keeps everything out of
@@ -36,20 +45,26 @@ Written 10 December 2026, updated 11 December 2026.
 - The endpoint was posted to on the dev server: bad and unconfigured
   submissions redirect to the "not sent" page, and a post from another website
   is refused.
+- Both editors were driven in a browser against a stand-in for Supabase (the
+  real project was never contacted): 30 checks passed, covering sign-in for an
+  editor and a non-editor, adding and publishing categories and equipment,
+  photo upload and ordering, the half-empty specification and duplicate web
+  address messages, equipment in a draft category being flagged as hidden,
+  refusing to delete a category that still has equipment, the unsaved-changes
+  warning, and saving a blog draft. Desktop and phone widths were checked.
 
 Not checked, because it needs a deployed site or a database:
 
 - Real email delivery. No email has actually been sent through Resend: there
   is no API key or verified sending domain yet. Send a test of both forms from
   the deployed site once the three Resend variables are set.
-- Anything that talks to Supabase. The catalogue queries, the blog and the
-  editor have only been run against the example data or the empty state.
+- Anything that talks to the real Supabase project from the website. The
+  catalogue queries and both editors have only been run against example data or
+  a stand-in. Sign in at /admin as test-b once the Supabase URL and publishable
+  key are in `.env` (or Netlify) to try them for real.
 
 ## 3. Not built yet
 
-- **Equipment editor.** /admin edits blog articles only. The client cannot yet
-  add or edit equipment themselves. That is the next piece of build: the
-  database tables for it are in place (section 4).
 - **AI chat assistant.** Left until last, as planned.
 - **Photos.** Every image slot shows "Photo to follow".
 - **Open Graph share image.** None set, so shared links show no picture.
