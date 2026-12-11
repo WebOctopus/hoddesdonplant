@@ -639,3 +639,114 @@
   align-self: end;
   margin: 0 0 0.9rem;
 }
+
+/* ---------- import or export (spreadsheets) ---------- */
+
+.admin__sheets {
+  display: grid;
+  gap: 1rem;
+}
+
+@media (min-width: 52rem) {
+  .admin__sheets {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+.admin__sheet {
+  padding: 1.25rem;
+  border: 1px solid var(--line);
+  border-top: 4px solid var(--ink);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.admin__sheet h2 {
+  margin: 0;
+}
+
+.admin__points {
+  padding-left: 1.25rem;
+}
+
+.admin__points li + li {
+  margin-top: 0.4rem;
+}
+
+.admin__columns {
+  display: grid;
+  gap: 0.35rem 1.25rem;
+  margin-bottom: 0;
+}
+
+@media (min-width: 40rem) {
+  .admin__columns {
+    grid-template-columns: 9rem 1fr;
+  }
+}
+
+.admin__columns dt {
+  font-weight: 650;
+}
+
+.admin__columns dd {
+  margin: 0 0 0.5rem;
+}
+
+.admin__columns code,
+.admin__note code {
+  overflow-wrap: anywhere;
+}
+
+.admin__summary {
+  padding: 0.9rem 1.25rem;
+  border-left: 4px solid var(--accent);
+  background: var(--tint);
+  font-weight: 600;
+}
+
+.admin__summary[data-kind='error'] {
+  border-left-color: #b00020;
+  background: #fdecef;
+}
+
+.admin__table-wrap {
+  overflow-x: auto;
+}
+
+.admin__table {
+  width: 100%;
+  border-collapse: collapse;
+  border-top: 2px solid var(--ink);
+  font-size: var(--step--1);
+}
+
+.admin__table th,
+.admin__table td {
+  padding: 0.6rem 0.75rem 0.6rem 0;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+}
+
+.admin__table td:nth-child(3) {
+  overflow-wrap: anywhere;
+  min-width: 9rem;
+}
+
+.admin__table td:last-child {
+  min-width: 16rem;
+}
+
+.admin__table tr[data-kind='error'] td:last-child {
+  color: #b00020;
+  font-weight: 600;
+}
+
+.admin__table td p {
+  margin: 0;
+}
+
+.admin__table td p + p {
+  margin-top: 0.35rem;
+}

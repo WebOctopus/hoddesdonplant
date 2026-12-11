@@ -48,7 +48,8 @@ the tokens, so it should not need touching for a rebrand.
 | Booking request form | `src/components/BookingForm.astro` | Posts to `/api/enquiry`. A request, not a live booking |
 | Form handler | `src/pages/api/enquiry.ts`, `src/lib/enquiries.ts` | Checks the submission and emails it through Resend. Nothing is stored |
 | Blog pages | `src/pages/blog/` | Rendered on demand from Supabase |
-| Equipment editor | `src/pages/admin/index.astro`, `src/scripts/admin-equipment.ts` | Private, at /admin. Categories and equipment |
+| Equipment editor | `src/pages/admin/index.astro`, `src/scripts/admin-equipment.ts`, `src/scripts/admin-catalogue.ts` | Private, at /admin. Categories and equipment |
+| Spreadsheet import and export | `src/scripts/admin-sheets.ts` | "Import or export" in the equipment editor. CSV files; every imported change is saved as a draft |
 | Photos library | `src/pages/admin/photos.astro`, `src/scripts/admin-photos.ts`, `src/scripts/admin-media.ts` | Private, at /admin/photos. Shared equipment photos, matched to equipment by file name |
 | Blog editor | `src/pages/admin/blog.astro`, `src/scripts/admin-blog.ts` | Private, at /admin/blog |
 | Editor sign-in and uploads | `src/components/AdminShell.astro`, `src/scripts/admin-core.ts`, `src/styles/admin.css` | Shared by both editors. Not indexed |

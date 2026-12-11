@@ -18,9 +18,11 @@
     "@tiptap/extension-table": "^3.35.2",
     "@tiptap/starter-kit": "^3.35.2",
     "astro": "^7.4.14",
+    "papaparse": "^5.7.1",
     "sanitize-html": "^2.18.2"
   },
   "devDependencies": {
+    "@types/papaparse": "^5.5.2",
     "@types/sanitize-html": "^2.16.0"
   },
   "engines": {

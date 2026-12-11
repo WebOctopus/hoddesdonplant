@@ -295,6 +295,33 @@ export function startAdmin(options: Options): Admin | null {
 
 // ---------- rich text box (equipment descriptions) ----------
 
+/** What the description box allows: a heading size, bold, italic, lists and links. */
+function richTextExtensions() {
+  return [
+    StarterKit.configure({
+      heading: { levels: [3] },
+      blockquote: false,
+      codeBlock: false,
+      code: false,
+      horizontalRule: false,
+      link: { openOnClick: false, autolink: true, defaultProtocol: 'https' },
+    }),
+  ];
+}
+
+let normaliser: Editor | null = null;
+
+/**
+ * Returns the HTML the description box would save for `html`: anything it does
+ * not allow is dropped. An empty description comes back as ''. Used by the
+ * spreadsheet import, so an imported description matches one typed in.
+ */
+export function normaliseRichText(html: string): string {
+  normaliser ??= new Editor({ element: null, extensions: richTextExtensions(), content: '' });
+  normaliser.commands.setContent(html || '', { emitUpdate: false });
+  return normaliser.getText().trim() ? normaliser.getHTML() : '';
+}
+
 export interface RichText {
   setHtml(html: string): void;
   html(): string;
@@ -313,16 +340,7 @@ export function createRichText(admin: Admin, root: HTMLElement, onChange: () => 
 
   const editor = new Editor({
     element: body,
-    extensions: [
-      StarterKit.configure({
-        heading: { levels: [3] },
-        blockquote: false,
-        codeBlock: false,
-        code: false,
-        horizontalRule: false,
-        link: { openOnClick: false, autolink: true, defaultProtocol: 'https' },
-      }),
-    ],
+    extensions: richTextExtensions(),
     content: '',
     editorProps: {
       attributes: {

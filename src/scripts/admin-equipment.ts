@@ -8,86 +8,41 @@ import {
   Problem,
   createRichText,
   formatDateTime,
+  normaliseRichText,
   slugify,
   startAdmin,
   type Admin,
   type RichText,
 } from './admin-core';
+import {
+  CATEGORY_COLUMNS,
+  LIMIT,
+  PRODUCT_COLUMNS,
+  PRODUCT_LIST_COLUMNS,
+  type CategoryRow,
+  type Photo,
+  type ProductListRow,
+  type ProductRow,
+  type Spec,
+  type Status,
+} from './admin-catalogue';
 import { addToLibrary, fetchLibrary, mediaUrl, nameKey, type MediaRow } from './admin-media';
-
-type Status = 'draft' | 'published';
-
-interface CategoryRow {
-  id: string;
-  slug: string;
-  name: string;
-  summary: string | null;
-  intro: string | null;
-  image_url: string | null;
-  image_alt: string | null;
-  sort_order: number;
-  status: Status;
-  seo_title: string | null;
-  seo_description: string | null;
-  updated_at: string | null;
-}
-
-interface Spec {
-  label: string;
-  value: string;
-}
-
-interface Photo {
-  url: string;
-  alt: string;
-}
-
-interface ProductRow {
-  id: string;
-  category_id: string;
-  slug: string;
-  title: string;
-  make: string | null;
-  model: string | null;
-  summary: string | null;
-  description_html: string;
-  specs: Spec[];
-  suited_for: string[];
-  images: Photo[];
-  price_from: string | null;
-  featured: boolean;
-  sort_order: number;
-  status: Status;
-  seo_title: string | null;
-  seo_description: string | null;
-  updated_at: string | null;
-}
-
-type ProductListRow = Pick<
-  ProductRow,
-  'id' | 'category_id' | 'slug' | 'title' | 'make' | 'model' | 'status' | 'featured' | 'sort_order' | 'updated_at'
->;
+import {
+  MAX_FILE_BYTES,
+  SHEETS,
+  applyCheck,
+  exportCategories,
+  exportProducts,
+  planImport,
+  plural,
+  readCsvFile,
+  toCsv,
+  type ImportPlan,
+  type SheetContext,
+  type SheetKind,
+} from './admin-sheets';
 
 const BUCKET = 'hire-images';
-
-const CATEGORY_COLUMNS =
-  'id, slug, name, summary, intro, image_url, image_alt, sort_order, status, seo_title, seo_description, updated_at';
-const PRODUCT_LIST_COLUMNS = 'id, category_id, slug, title, make, model, status, featured, sort_order, updated_at';
-const PRODUCT_COLUMNS =
-  'id, category_id, slug, title, make, model, summary, description_html, specs, suited_for, images, price_from, featured, sort_order, status, seo_title, seo_description, updated_at';
-
-// The same limits as the check constraints in the hire catalogue migration.
-const LIMIT = {
-  categorySlug: 60,
-  productSlug: 90,
-  description: 100_000,
-  specs: 40,
-  specLabel: 60,
-  specValue: 120,
-  suited: 20,
-  suitedItem: 60,
-  photos: 12,
-};
 
 const CATEGORY_MESSAGES = {
   '23505': 'Another category already uses that web address. Change it and save again.',
@@ -100,11 +55,17 @@ const PRODUCT_MESSAGES = {
   '23503': 'That category no longer exists. Choose another one and save again.',
 };
 
+const IMPORT_MESSAGES = {
+  '23503': 'A category in the file was deleted while you were importing. Nothing was saved. Import the file again.',
+  '23505': 'Two rows ended up with the same web address. Nothing was saved. Import the file again.',
+  '23514': 'One of the values is too long or in the wrong format. Nothing was saved. Import the file again.',
+};
+
 // Filled in by start(); startAdmin() calls it once an editor is signed in.
 let loadList: () => Promise<void> = async () => {};
 
 const admin = startAdmin({
-  editorViews: ['list', 'category', 'product'],
+  editorViews: ['list', 'category', 'product', 'sheets', 'import'],
   home: () => loadList(),
 });
 
@@ -121,6 +82,7 @@ function start(admin: Admin): void {
   const categoriesEl = q<HTMLUListElement>('[data-categories]');
   const categoriesEmptyEl = q('[data-categories-empty]');
   const filterSelect = q<HTMLSelectElement>('#filter-category');
+  const statusSelect = q<HTMLSelectElement>('#filter-status');
 
   const categoryForm = q<HTMLFormElement>('[data-form="category"]');
   const categoryStateEl = q('[data-category-state]');
@@ -283,6 +245,7 @@ function start(admin: Admin): void {
     const order = new Map(categories.map((c, i) => [c.id, i]));
     const shown = products
       .filter((p) => !filterSelect.value || p.category_id === filterSelect.value)
+      .filter((p) => !statusSelect.value || p.status === statusSelect.value)
       .sort(
         (a, b) =>
           (order.get(a.category_id) ?? 0) - (order.get(b.category_id) ?? 0) ||
@@ -329,6 +292,7 @@ function start(admin: Admin): void {
   }
 
   filterSelect.addEventListener('change', renderProducts);
+  statusSelect.addEventListener('change', renderProducts);
 
   q('[data-action="new-product"]').addEventListener('click', () => void run(() => openProduct(null)));
   q('[data-action="new-category"]').addEventListener('click', () => void run(() => openCategory(null)));
@@ -905,4 +869,225 @@ function start(admin: Admin): void {
       notify('Equipment deleted.');
     }, PRODUCT_MESSAGES);
   });
+
+  // ---------- spreadsheets: export and import ----------
+  // The rules (draft only, empty cells keep what is saved, all or nothing) are in admin-sheets.ts.
+
+  const sheetFile = q<HTMLInputElement>('[data-file="sheet"]');
+  const importTitle = q('[data-import-title]');
+  const importSummary = q('[data-import-summary]');
+  const importNotes = q<HTMLUListElement>('[data-import-notes]');
+  const importTable = q<HTMLElement>('[data-import-table]');
+  const importRows = q<HTMLTableSectionElement>('[data-import-rows]');
+  const importApply = q<HTMLButtonElement>('[data-action="import-apply"]');
+  let importKind: SheetKind = 'products';
+  let plan: ImportPlan | null = null;
+
+  /** Everything saved now, read fresh: what an export writes and an import compares with. */
+  async function sheetContext(): Promise<SheetContext> {
+    const [{ data, error }, library] = await Promise.all([
+      supabase.from('hire_products').select(PRODUCT_COLUMNS).order('sort_order').order('title').limit(2000),
+      fetchLibrary(admin),
+      fetchCategories(),
+    ]);
+    if (error) throw error;
+    return {
+      categories,
+      products: (data ?? []) as ProductRow[],
+      library: library.map((row) => ({ file_name: row.file_name, alt: row.alt, url: mediaUrl(admin, row.path) })),
+      bucketPrefix: mediaUrl(admin, 'x').slice(0, -1),
+      normaliseHtml: normaliseRichText,
+    };
+  }
+
+  function download(name: string, csv: string): void {
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    link.download = name;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(link.href), 10_000);
+  }
+
+  const today = () => new Date().toISOString().slice(0, 10);
+
+  async function exportSheet(kind: SheetKind): Promise<void> {
+    const ctx = await sheetContext();
+    const rows = kind === 'categories' ? exportCategories(ctx) : exportProducts(ctx);
+    download(`hoddesdon-${SHEETS[kind].file}-${today()}.csv`, toCsv(rows));
+    notify(`Exported ${plural(rows.length - 1, SHEETS[kind].one, SHEETS[kind].many)}.`);
+  }
+
+  function chooseImport(kind: SheetKind): void {
+    importKind = kind;
+    sheetFile.click();
+  }
+
+  q('[data-action="sheets"]').addEventListener('click', () => admin.show('sheets'));
+  for (const kind of ['products', 'categories'] as SheetKind[]) {
+    q(`[data-action="export-${kind}"]`).addEventListener('click', () => void run(() => exportSheet(kind)));
+    q(`[data-action="import-${kind}"]`).addEventListener('click', () => chooseImport(kind));
+    q(`[data-action="template-${kind}"]`).addEventListener('click', () => {
+      download(`hoddesdon-${SHEETS[kind].file}-template.csv`, toCsv([SHEETS[kind].headers]));
+    });
+  }
+  q('[data-action="import-again"]').addEventListener('click', () => chooseImport(importKind));
+  scope.querySelectorAll<HTMLButtonElement>('[data-action="import-cancel"]').forEach((button) =>
+    button.addEventListener('click', () => {
+      plan = null;
+      admin.show('sheets');
+    }),
+  );
+
+  sheetFile.addEventListener('change', () => {
+    const file = sheetFile.files?.[0];
+    sheetFile.value = '';
+    if (!file) return;
+    void run(async () => {
+      if (/\.(xlsx|xlsm|xls|numbers|ods)$/i.test(file.name)) {
+        throw new Problem(
+          'That is a spreadsheet file, not a CSV. In Excel use File, Save As, "CSV UTF-8". ' +
+            'In Numbers use File, Export To, CSV. In Google Sheets use File, Download, CSV.',
+        );
+      }
+      if (file.size > MAX_FILE_BYTES) throw new Problem('That file is over 5 MB. Split it into smaller files.');
+      notify('Checking the file.');
+      const [text, ctx] = await Promise.all([readCsvFile(file), sheetContext()]);
+      plan = planImport(importKind, text, ctx);
+      renderPlan(file.name);
+      admin.show('import');
+      q('p[data-status]').hidden = true; // "Checking the file" is done; the check itself says the rest.
+      importTitle.focus();
+    });
+  });
+
+  function renderPlan(fileName: string): void {
+    if (!plan) return;
+    const sheet = SHEETS[plan.kind];
+    const failed = plan.rows.filter((r) => r.action === 'error');
+    const changing = plan.rows.filter((r) => r.action === 'new' || r.action === 'update');
+    const added = changing.filter((r) => r.action === 'new').length;
+    const changed = changing.length - added;
+    const unchanged = plan.rows.filter((r) => r.action === 'same').length;
+    const live = changing.filter((r) => r.live).length;
+    const hidden = changing.reduce((n, r) => n + r.hides, 0);
+    const bad = plan.fileErrors.length > 0 || failed.length > 0;
+    const notes: string[] = [];
+    let summary: string;
+
+    importTitle.textContent = plan.kind === 'categories' ? 'Check the categories import' : 'Check the equipment import';
+    if (plan.fileErrors.length) {
+      summary = `"${fileName}" cannot be imported, so nothing has been saved.`;
+      notes.push(...plan.fileErrors);
+    } else if (failed.length) {
+      summary = `Nothing has been saved. ${plural(failed.length, 'row needs', 'rows need')} fixing in your spreadsheet first, then import it again.`;
+    } else if (!plan.rows.length) {
+      summary = 'The file has headings but no rows, so there is nothing to save.';
+    } else if (!changing.length) {
+      summary = 'Nothing to save: every row matches what is already saved.';
+    } else {
+      const parts = [added ? `${added} new` : '', changed ? `${changed} changed` : ''].filter(Boolean);
+      summary =
+        `${parts.join(' and ')} ${changing.length === 1 ? sheet.one : sheet.many} will be saved as ` +
+        `${changing.length === 1 ? 'a draft' : 'drafts'}, for you to check and publish.`;
+      if (unchanged) summary += ` ${plural(unchanged, 'row has', 'rows have')} no changes and will be left alone.`;
+      if (live) {
+        notes.push(`${live} of them ${live === 1 ? 'is' : 'are'} on the website now and will go back to draft until you publish again.`);
+      }
+      if (hidden) {
+        notes.push(
+          `While ${live === 1 ? 'that category is a draft' : 'those categories are drafts'}, ` +
+            `${plural(hidden, 'published piece', 'published pieces')} of equipment in ${live === 1 ? 'it' : 'them'} ` +
+            'will not show on the website either.',
+        );
+      }
+    }
+    if (plan.ignoredColumns.length && !plan.fileErrors.length) {
+      notes.push(`These columns were not recognised and are ignored: ${plan.ignoredColumns.join(', ')}.`);
+    }
+
+    importSummary.textContent = summary;
+    importSummary.dataset.kind = bad ? 'error' : '';
+    importNotes.replaceChildren(
+      ...notes.map((note) => {
+        const item = document.createElement('li');
+        item.textContent = note;
+        return item;
+      }),
+    );
+    importNotes.hidden = !notes.length;
+
+    const shown = failed.length ? failed : changing;
+    importTable.hidden = plan.fileErrors.length > 0 || !shown.length;
+    importRows.replaceChildren(
+      ...shown.map((r) => {
+        const tr = document.createElement('tr');
+        if (r.action === 'error') tr.dataset.kind = 'error';
+        let what: string | string[];
+        if (r.action === 'error') what = r.errors;
+        else if (r.action === 'new') what = 'New';
+        else {
+          what = `Changes ${r.changes.join(', ')}.`;
+          if (r.live) what += ' On the website now: goes back to draft.';
+          if (r.hides) what += ` Hides ${plural(r.hides, 'published piece', 'published pieces')} of equipment until published again.`;
+        }
+        for (const text of [String(r.row), r.name || '(no name)', r.slug, what]) {
+          const td = document.createElement('td');
+          // Each problem on its own line, so a row with several is easy to work through.
+          if (Array.isArray(text)) {
+            td.append(
+              ...text.map((line) => {
+                const p = document.createElement('p');
+                p.textContent = line;
+                return p;
+              }),
+            );
+          } else td.textContent = text;
+          tr.append(td);
+        }
+        return tr;
+      }),
+    );
+
+    importApply.hidden = bad || !changing.length;
+    importApply.textContent = `Save ${changing.length} as ${changing.length === 1 ? 'a draft' : 'drafts'}`;
+  }
+
+  async function applyImport(): Promise<void> {
+    if (!plan?.payload.length) return;
+    const { kind, payload } = plan;
+    const table = kind === 'categories' ? 'hire_categories' : 'hire_products';
+
+    // Someone may have saved one of these rows since the file was checked.
+    const { data, error } = await supabase.from(table).select('slug, updated_at').limit(5000);
+    if (error) throw error;
+    const moved = applyCheck(plan, (data ?? []) as { slug: string; updated_at: string | null }[]);
+    if (moved.length) {
+      throw new Problem(
+        `${moved.length === 1 ? `"${moved[0]}" was` : `${moved.length} of these rows were`} changed or added by ` +
+          'someone else after you checked this file. Nothing was saved. Import the file again to see the latest.',
+      );
+    }
+
+    // One request: the database saves every row or none of them.
+    notify(`Saving ${plural(payload.length, SHEETS[kind].one, SHEETS[kind].many)}.`);
+    const { error: saveError } = await supabase.from(table).upsert(payload, { onConflict: 'slug' });
+    if (saveError) throw saveError;
+
+    plan = null;
+    await loadList();
+    if (kind === 'products') {
+      filterSelect.value = '';
+      statusSelect.value = 'draft';
+      renderProducts();
+    }
+    notify(
+      `Saved ${plural(payload.length, SHEETS[kind].one, SHEETS[kind].many)} as ${payload.length === 1 ? 'a draft' : 'drafts'}. ` +
+        (kind === 'products' ? 'The list now shows drafts only. ' : '') +
+        'Check them, then publish.',
+    );
+  }
+
+  importApply.addEventListener('click', () => void run(applyImport, IMPORT_MESSAGES));
 }

@@ -12,18 +12,31 @@ const host = new URL(site.url).host;
   <section class="admin__panel" data-view="list" hidden>
     <div class="admin__heading">
       <h1>Equipment</h1>
-      <button class="btn" type="button" data-action="new-product">Add equipment</button>
+      <div class="btn-row">
+        <button class="btn btn--ghost" type="button" data-action="sheets">Import or export</button>
+        <button class="btn" type="button" data-action="new-product">Add equipment</button>
+      </div>
     </div>
 
-    <div class="field admin__filter">
-      <label for="filter-category">Show</label>
-      <select id="filter-category">
-        <option value="">All categories</option>
-      </select>
+    <div class="admin__tools">
+      <div class="field">
+        <label for="filter-category">Show</label>
+        <select id="filter-category">
+          <option value="">All categories</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="filter-status">Status</label>
+        <select id="filter-status">
+          <option value="">Drafts and published</option>
+          <option value="draft">Drafts only</option>
+          <option value="published">Published only</option>
+        </select>
+      </div>
     </div>
 
     <p class="muted" data-products-empty hidden>
-      No equipment here yet. Press "Add equipment" to list the first machine.
+      No equipment to show. Press "Add equipment" to list a machine, or change what the list shows above.
     </p>
     <ul class="admin__list" data-products></ul>
 
@@ -40,6 +53,110 @@ const host = new URL(site.url).host;
         There are no categories yet. Add one first, for example "Mini diggers", then add equipment to it.
       </p>
       <ul class="admin__list" data-categories></ul>
+    </div>
+  </section>
+
+  <!-- ====================================================== sheets -->
+  <section class="admin__panel" data-view="sheets" hidden>
+    <div class="admin__heading">
+      <button class="btn btn--ghost btn--small" type="button" data-action="back">Back to equipment</button>
+    </div>
+    <h1>Import or export</h1>
+    <p class="measure">
+      Export to a spreadsheet, change or add rows in Excel, Numbers or Google Sheets, save it as CSV, then import it
+      here. You see exactly what will change before anything is saved, and everything imported is saved as a draft
+      for you to check and publish.
+    </p>
+
+    <div class="admin__sheets">
+      <div class="admin__sheet stack">
+        <h2>Equipment</h2>
+        <p class="small muted">One row per piece of equipment.</p>
+        <div class="btn-row">
+          <button class="btn btn--small" type="button" data-action="import-products">Import equipment</button>
+          <button class="btn btn--ghost btn--small" type="button" data-action="export-products">Export equipment</button>
+          <button class="btn btn--ghost btn--small" type="button" data-action="template-products">Blank template</button>
+        </div>
+      </div>
+      <div class="admin__sheet stack">
+        <h2>Categories</h2>
+        <p class="small muted">One row per category. Import new categories before the equipment in them.</p>
+        <div class="btn-row">
+          <button class="btn btn--small" type="button" data-action="import-categories">Import categories</button>
+          <button class="btn btn--ghost btn--small" type="button" data-action="export-categories">Export categories</button>
+          <button class="btn btn--ghost btn--small" type="button" data-action="template-categories">Blank template</button>
+        </div>
+      </div>
+    </div>
+    <input type="file" accept=".csv,text/csv" hidden data-file="sheet" />
+
+    <div class="admin__section stack measure">
+      <h2>How an import works</h2>
+      <ul class="admin__points">
+        <li>Rows are matched by <strong>Web address</strong>. A web address already saved updates that item; a new one adds it. Leave it empty on a new row and it is made from the name.</li>
+        <li><strong>An empty cell leaves what is saved alone.</strong> To clear something, use the editor.</li>
+        <li>Every new or changed item is saved as a <strong>draft</strong>, even one on the website now. Rows with no changes are left as they are.</li>
+        <li>An import never deletes anything. To change a web address, use the editor.</li>
+        <li>If any row has a problem, nothing is saved. You get a list of rows to fix.</li>
+        <li>Up to 500 rows a file. Status is shown in exports for information; an import ignores it.</li>
+      </ul>
+
+      <h2>Filling in the equipment columns</h2>
+      <dl class="admin__columns">
+        <dt>Category</dt>
+        <dd>The category's web address, for example <code>mini-diggers</code>. Needed for new equipment.</dd>
+        <dt>Description</dt>
+        <dd>Plain text, with a blank line between paragraphs. An export shows it as HTML, which can stay as it is.</dd>
+        <dt>Specifications</dt>
+        <dd>One per line, label then a colon then the value: <code>Operating weight: 1,580 kg</code>. Up to 40.</dd>
+        <dt>Suited to</dt>
+        <dd>One job per line, for example <code>Driveways</code>. Up to 20.</dd>
+        <dt>Photos</dt>
+        <dd>
+          One per line: the file name from the <a href="/admin/photos">Photos</a> library, then optionally a bar and a
+          description: <code>kx016-front.jpg | Kubota KX016 from the front</code>. The first is the main photo. Upload
+          photos to the library first. Up to 12.
+        </dd>
+        <dt>Home page</dt>
+        <dd>Yes or No.</dd>
+        <dt>Position</dt>
+        <dd>A whole number. Lower numbers come first.</dd>
+      </dl>
+      <p class="admin__note">
+        The categories file works the same way. Its Picture column takes a file name from the Photos library.
+      </p>
+      <p class="admin__note">
+        Spreadsheets sometimes change values as they open a file, for example turning <code>1/2</code> into a date.
+        The check before saving lists every change, so look out for any you did not make.
+      </p>
+    </div>
+  </section>
+
+  <!-- ====================================================== import -->
+  <section class="admin__panel" data-view="import" hidden>
+    <div class="admin__heading">
+      <button class="btn btn--ghost btn--small" type="button" data-action="import-cancel">Back to import or export</button>
+    </div>
+    <h1 data-import-title tabindex="-1">Check the import</h1>
+    <p class="measure admin__summary" data-import-summary></p>
+    <ul class="admin__points measure" data-import-notes hidden></ul>
+    <div class="btn-row">
+      <button class="btn" type="button" data-action="import-apply">Save as drafts</button>
+      <button class="btn btn--ghost" type="button" data-action="import-again">Choose another file</button>
+      <button class="btn btn--ghost" type="button" data-action="import-cancel">Cancel</button>
+    </div>
+    <div class="admin__table-wrap" data-import-table>
+      <table class="admin__table">
+        <thead>
+          <tr>
+            <th scope="col">Row</th>
+            <th scope="col">Name</th>
+            <th scope="col">Web address</th>
+            <th scope="col">What happens</th>
+          </tr>
+        </thead>
+        <tbody data-import-rows></tbody>
+      </table>
     </div>
   </section>
 

@@ -1,7 +1,7 @@
 # Handover notes
 
 What the scaffold contains, what was checked, and what still needs a person.
-Written 10 December 2026, updated 11 December 2026.
+Written 10 December 2026, updated 11 December 2026 (spreadsheet import added).
 
 ## 1. What is built
 
@@ -32,6 +32,16 @@ Written 10 December 2026, updated 11 December 2026.
     `slug-2.jpg` ...) and saves those items as drafts. In the equipment
     editor, "Choose from library" adds photos already uploaded, and "Add
     photos" files new ones in the library too.
+  - "Import or export" in the equipment editor: export categories or
+    equipment to a CSV file with every field, edit or add rows in a
+    spreadsheet, and import it back. Rows are matched by web address. Before
+    anything is saved, a check lists what each row changes, or the rows that
+    need fixing. Every new or changed item is saved as a draft (a published
+    one goes back to draft, with a warning), empty cells leave what is saved
+    alone, nothing is ever deleted, and a file is saved all or nothing in one
+    request. Photos are referred to by their file name in the Photos library.
+    The equipment list can now be filtered to drafts or published items, and
+    shows drafts after an import.
 - SEO layer: titles and descriptions, canonical URLs, LocalBusiness,
   breadcrumb, Service and BlogPosting structured data, `sitemap.xml`,
   `rss.xml`, `robots.txt`, and a launch switch that keeps everything out of
@@ -59,6 +69,14 @@ Written 10 December 2026, updated 11 December 2026.
   address messages, equipment in a draft category being flagged as hidden,
   refusing to delete a category that still has equipment, the unsaved-changes
   warning, and saving a blog draft. Desktop and phone widths were checked.
+- The spreadsheet import was checked the same way (45 browser checks, plus 67
+  checks of the import rules on their own): an export re-imported changes
+  nothing; a file with a problem row saves nothing and names every problem;
+  a good file sends one request with complete draft rows; untouched fields are
+  sent exactly as saved; a file changed by someone else since it was checked,
+  or refused by the database, saves nothing; wrong files, Excel workbooks and
+  older Excel "CSV" files with a £ sign are handled; and a category going
+  back to draft warns about the equipment it hides.
 
 Not checked, because it needs a deployed site or a database:
 
