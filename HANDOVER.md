@@ -78,11 +78,18 @@ The rollbacks have not been tested.
 
 Nothing is waiting in `supabase/drafts/`.
 
+Test logins: `test-a@example.invalid` (a0df46d0-a4cb-404a-9207-4e25a734d767,
+not an editor) and `test-b@example.invalid` (0e8ee288-d1f9-4a3b-9ade-0dfe35a27310,
+made an editor by SG-20261211-04, recorded in `supabase/test-data/`). The
+isolation sweep passed as both on 11 December: each sees only published rows,
+the same as a visitor. Remove both logins, or give them strong passwords,
+before launch.
+
 Still needed from Jamie:
 
-1. Create two test logins (auto-confirm, fake `@example.invalid` addresses)
-   and send their user IDs, for the isolation sweep.
-2. Create the client's login and give it editor access, as on First Place EMS.
+1. Create the client's login and give it editor access, as on First Place EMS.
+2. Before launch: turn on leaked-password protection in the Auth settings (the
+   security advisor flags it; it needs the Pro plan).
 
 ## 5. Waiting on the client
 
