@@ -1,9 +1,15 @@
--- DRAFT 01 of 02. NOT APPLIED. No change ID yet.
--- Project:   Hoddesdon Plant Hire (Supabase project not created yet)   Stage: build   Access model: public site
+-- SG-20261211-02  Blog (public site), Hoddesdon Plant Hire
+-- Project: Hoddesdon Plant Hire (keldfmxlrujiufucpmnn)   Stage: build   Access model: public site
 --
--- This is the blog migration that was approved and applied for First Place EMS
--- (SG-20261208-01), unchanged apart from this header and "create or replace" on
--- the shared trigger function so drafts 01 and 02 can be applied in either order.
+-- This is the blog migration approved and applied for First Place EMS
+-- (SG-20261208-01), with three differences:
+--   1. this header;
+--   2. "create or replace" on the shared trigger function, so this and the hire
+--      catalogue migration can be applied in either order;
+--   3. no "create schema private" or "revoke all on schema private". The secure
+--      baseline (SG-20261211-01) already created the schema, and that revoke
+--      would have removed the access signed-in users need for policy helpers
+--      such as private.is_server_side().
 --
 -- What:  Creates the blog.
 --          public.blog_categories   categories for articles
@@ -18,18 +24,13 @@
 --          editor                  a signed-in user whose app_metadata.role = 'editor'
 --                                  (set server-side only): read, add, change and delete
 --                                  posts and categories, upload images to their own folder
--- Assumes: public.blog_posts, public.blog_categories and the blog-images bucket do not
---          exist yet. Safe with or without the secure baseline: every grant is
---          explicit and RLS is switched on here.
--- Before applying: the project must be created by Jamie, added to the guardian
---          register, given a change ID, dry-run and approved. When applied, move
---          this file to supabase/migrations/ named with the version Supabase records.
+-- Assumes: the secure baseline (SG-20261211-01) is applied, so nothing is granted
+--          automatically and every grant below is explicit. public.blog_posts,
+--          public.blog_categories and the blog-images bucket do not exist yet.
+-- Rollback: supabase/rollbacks/01_blog_public_site.rollback.sql
+-- Dry run:  supabase/dryruns/01_blog_public_site.dryrun.sql
 
 set lock_timeout = '5s';
-
--- Helper schema that is never exposed through the API.
-create schema if not exists private;
-revoke all on schema private from public, anon, authenticated;
 
 -- ---------------------------------------------------------------- categories
 

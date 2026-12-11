@@ -70,26 +70,26 @@ Applied:
 | Change | Migration | What it did |
 | --- | --- | --- |
 | SG-20261211-01 | `20261211101400_secure_baseline` | Secure baseline. Nothing new is reachable through the API until a migration grants it, RLS switches on for every new table, new views run as the caller, and the `private` and `backup` schemas exist. Also stops anyone calling Supabase's original `public.rls_auto_enable()`. Security advisor clean afterwards. |
+| SG-20261211-02 | `20261211102445_blog_public_site` | Blog: `blog_categories`, `blog_posts`, the `blog-images` bucket and the shared `private.set_updated_at()` trigger. The First Place EMS blog SQL without its `private` schema lines. Tested after applying as a visitor, a signed-in non-editor and an editor. |
 
-Its dry run and rollback are in `supabase/dryruns/` and `supabase/rollbacks/`.
-The rollback has not been tested.
+Their dry runs and rollbacks are in `supabase/dryruns/` and `supabase/rollbacks/`.
+The rollbacks have not been tested.
 
 Still in `supabase/drafts/`, not applied:
 
 | File | What it creates |
 | --- | --- |
-| `01_blog_public_site.sql` | Blog tables and image bucket. The SQL approved and applied for First Place EMS, unchanged apart from the header and `create or replace` on the shared trigger function |
 | `02_hire_catalogue.sql` | `hire_categories`, `hire_products` and a `hire-images` bucket, with row level security on the same pattern as the blog |
 
-Both drafts revoke all access to the `private` schema from signed-in users,
-which would undo part of the baseline. That line comes out before either is
+Draft 02 revokes all access to the `private` schema from signed-in users,
+which would undo part of the baseline. That line comes out before it is
 dry-run. Draft 02 is new SQL and has not been run against any database. It
 needs a dry run as a visitor, a signed-in non-editor and an editor before it
 is approved.
 
 Still needed from Jamie:
 
-1. Approve each draft with its own change ID after its dry run.
+1. Approve draft 02 with its own change ID after its dry run.
 2. Create two test logins (auto-confirm, fake `@example.invalid` addresses)
    and send their user IDs, for the isolation sweep.
 3. Create the client's login and give it editor access, as on First Place EMS.
