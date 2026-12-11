@@ -38,7 +38,24 @@ const host = new URL(site.url).host;
     <p class="muted" data-products-empty hidden>
       No equipment to show. Press "Add equipment" to list a machine, or change what the list shows above.
     </p>
-    <ul class="admin__list" data-products></ul>
+    <div class="admin__bulk" data-bulk="products">
+      <p class="small" data-bulk-count aria-live="polite"></p>
+      <div class="btn-row">
+        <button class="btn btn--ghost btn--small" type="button" data-bulk-action="drafts">Select all drafts shown</button>
+        <button class="btn btn--ghost btn--small" type="button" data-bulk-action="clear">Clear</button>
+        <button class="btn btn--small" type="button" data-bulk-action="publish">Publish selected</button>
+        <button class="btn btn--ghost btn--small" type="button" data-bulk-action="draft">Back to draft</button>
+      </div>
+    </div>
+    <div class="admin__confirm" data-bulk-confirm="products" role="region" aria-label="Check before changing several" hidden>
+      <p data-confirm-text tabindex="-1"></p>
+      <ul class="admin__points" data-confirm-notes></ul>
+      <div class="btn-row">
+        <button class="btn btn--small" type="button" data-confirm-go>Go ahead</button>
+        <button class="btn btn--ghost btn--small" type="button" data-confirm-cancel>Cancel</button>
+      </div>
+    </div>
+    <ul class="admin__list admin__list--select" data-products></ul>
 
     <div class="admin__section stack">
       <div class="admin__heading">
@@ -52,7 +69,24 @@ const host = new URL(site.url).host;
       <p class="muted" data-categories-empty hidden>
         There are no categories yet. Add one first, for example "Mini diggers", then add equipment to it.
       </p>
-      <ul class="admin__list" data-categories></ul>
+      <div class="admin__bulk" data-bulk="categories">
+        <p class="small" data-bulk-count aria-live="polite"></p>
+        <div class="btn-row">
+          <button class="btn btn--ghost btn--small" type="button" data-bulk-action="drafts">Select all draft categories</button>
+          <button class="btn btn--ghost btn--small" type="button" data-bulk-action="clear">Clear</button>
+          <button class="btn btn--small" type="button" data-bulk-action="publish">Publish selected</button>
+          <button class="btn btn--ghost btn--small" type="button" data-bulk-action="draft">Back to draft</button>
+        </div>
+      </div>
+      <div class="admin__confirm" data-bulk-confirm="categories" role="region" aria-label="Check before changing several" hidden>
+        <p data-confirm-text tabindex="-1"></p>
+        <ul class="admin__points" data-confirm-notes></ul>
+        <div class="btn-row">
+          <button class="btn btn--small" type="button" data-confirm-go>Go ahead</button>
+          <button class="btn btn--ghost btn--small" type="button" data-confirm-cancel>Cancel</button>
+        </div>
+      </div>
+      <ul class="admin__list admin__list--select" data-categories></ul>
     </div>
   </section>
 

@@ -1,7 +1,7 @@
 # Handover notes
 
 What the scaffold contains, what was checked, and what still needs a person.
-Written 10 December 2026, updated 11 December 2026 (spreadsheet import added).
+Written 10 December 2026, updated 11 December 2026 (spreadsheet import and bulk publishing added).
 
 ## 1. What is built
 
@@ -42,6 +42,12 @@ Written 10 December 2026, updated 11 December 2026 (spreadsheet import added).
     request. Photos are referred to by their file name in the Photos library.
     The equipment list can now be filtered to drafts or published items, and
     shows drafts after an import.
+  - Publishing several at once: tick rows in the equipment or category list
+    (or "Select all drafts"), then "Publish selected" or "Back to draft". A
+    check in the page says what will happen first: items without a summary
+    are left out and named, equipment in a draft category is flagged, and a
+    category going back to draft says how much published equipment it hides.
+    One request then changes the status of them all and nothing else.
 - SEO layer: titles and descriptions, canonical URLs, LocalBusiness,
   breadcrumb, Service and BlogPosting structured data, `sitemap.xml`,
   `rss.xml`, `robots.txt`, and a launch switch that keeps everything out of
@@ -77,6 +83,10 @@ Written 10 December 2026, updated 11 December 2026 (spreadsheet import added).
   or refused by the database, saves nothing; wrong files, Excel workbooks and
   older Excel "CSV" files with a £ sign are handled; and a category going
   back to draft warns about the equipment it hides.
+- Publishing several at once was checked the same way (28 browser checks):
+  ticking and "Select all drafts", the check before going ahead, items without
+  a summary left out, a single request that changes only the status, ticks
+  hidden by a filter dropped, and categories published and put back to draft.
 
 Not checked, because it needs a deployed site or a database:
 

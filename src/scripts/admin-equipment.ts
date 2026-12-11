@@ -130,6 +130,10 @@ function start(admin: Admin): void {
   let description: RichText | null = null;
   let armedTimer: number | undefined;
 
+  // Ticked rows on the list, for publishing or unpublishing several at once.
+  type BulkKind = 'products' | 'categories';
+  const selected: Record<BulkKind, Set<string>> = { products: new Set(), categories: new Set() };
+
   const markDirty = () => {
     if (!filling) dirty.value = true;
   };
@@ -152,8 +156,28 @@ function start(admin: Admin): void {
     return el;
   }
 
-  function listItem(title: string, sub: string, status: HTMLElement, updated: string | null, onEdit: () => void) {
+  function listItem(
+    title: string,
+    sub: string,
+    status: HTMLElement,
+    updated: string | null,
+    onEdit: () => void,
+    pick?: { kind: BulkKind; id: string },
+  ) {
     const item = document.createElement('li');
+    if (pick) {
+      const box = document.createElement('input');
+      box.type = 'checkbox';
+      box.className = 'admin__pick';
+      box.checked = selected[pick.kind].has(pick.id);
+      box.setAttribute('aria-label', `Select ${title}`);
+      box.addEventListener('change', () => {
+        if (box.checked) selected[pick.kind].add(pick.id);
+        else selected[pick.kind].delete(pick.id);
+        refreshBulk(pick.kind);
+      });
+      item.append(box);
+    }
     const name = document.createElement('strong');
     name.textContent = title;
     if (sub) {
@@ -241,9 +265,10 @@ function start(admin: Admin): void {
     filterSelect.value = categoryById(selected) ? selected : '';
   }
 
-  function renderProducts(): void {
+  /** The equipment the list shows, with the filters applied. */
+  function shownProducts(): ProductListRow[] {
     const order = new Map(categories.map((c, i) => [c.id, i]));
-    const shown = products
+    return products
       .filter((p) => !filterSelect.value || p.category_id === filterSelect.value)
       .filter((p) => !statusSelect.value || p.status === statusSelect.value)
       .sort(
@@ -252,6 +277,13 @@ function start(admin: Admin): void {
           a.sort_order - b.sort_order ||
           a.title.localeCompare(b.title),
       );
+  }
+
+  function renderProducts(): void {
+    const shown = shownProducts();
+    // Only what is on screen stays ticked, so nothing hidden by a filter is changed by surprise.
+    const visible = new Set(shown.map((p) => p.id));
+    for (const id of selected.products) if (!visible.has(id)) selected.products.delete(id);
     productsEmptyEl.hidden = shown.length > 0;
     productsEl.replaceChildren(
       ...shown.map((product) => {
@@ -270,12 +302,16 @@ function start(admin: Admin): void {
           hidden ? badge('hidden', 'Hidden: category is a draft') : badge(product.status),
           product.updated_at,
           () => void run(() => openProduct(product.id)),
+          { kind: 'products', id: product.id },
         );
       }),
     );
+    refreshBulk('products');
   }
 
   function renderCategories(): void {
+    const known = new Set(categories.map((c) => c.id));
+    for (const id of selected.categories) if (!known.has(id)) selected.categories.delete(id);
     categoriesEmptyEl.hidden = categories.length > 0;
     categoriesEl.replaceChildren(
       ...categories.map((category) => {
@@ -286,9 +322,203 @@ function start(admin: Admin): void {
           badge(category.status),
           category.updated_at,
           () => void run(() => openCategory(category.id), CATEGORY_MESSAGES),
+          { kind: 'categories', id: category.id },
         );
       }),
     );
+    refreshBulk('categories');
+  }
+
+  // ---------- several at once: publish or back to draft ----------
+  // Ticks pick the rows; a check in the page says what will happen; then one
+  // request changes the status of them all. Nothing else about them changes.
+
+  const WORDS: Record<BulkKind, { one: string; many: string; table: string }> = {
+    products: { one: 'piece of equipment', many: 'pieces of equipment', table: 'hire_products' },
+    categories: { one: 'category', many: 'categories', table: 'hire_categories' },
+  };
+  let pendingBulk: { kind: BulkKind; status: Status; ids: string[] } | null = null;
+
+  const bulkBar = (kind: BulkKind) => q(`[data-bulk="${kind}"]`);
+  const bulkConfirm = (kind: BulkKind) => q(`[data-bulk-confirm="${kind}"]`);
+  const draftsShown = (kind: BulkKind) =>
+    kind === 'products'
+      ? shownProducts().filter((p) => p.status === 'draft')
+      : categories.filter((c) => c.status === 'draft');
+
+  /** "A, B and C", or the first five "and 3 more". */
+  function names(list: string[]): string {
+    const quoted = list.map((n) => `"${n}"`);
+    if (quoted.length > 5) return `${quoted.slice(0, 5).join(', ')} and ${quoted.length - 5} more`;
+    return quoted.length > 1 ? `${quoted.slice(0, -1).join(', ')} and ${quoted.at(-1)}` : (quoted[0] ?? '');
+  }
+
+  function refreshBulk(kind: BulkKind): void {
+    const bar = bulkBar(kind);
+    const count = selected[kind].size;
+    const empty = kind === 'products' ? shownProducts().length === 0 : categories.length === 0;
+    bar.hidden = empty;
+    bar.querySelector('[data-bulk-count]')!.textContent = count
+      ? `${count} selected`
+      : 'Tick several to publish them, or put them back to draft, in one go.';
+    bar.querySelectorAll<HTMLButtonElement>('[data-bulk-action]').forEach((button) => {
+      button.disabled = button.dataset.bulkAction === 'drafts' ? draftsShown(kind).length === 0 : count === 0;
+    });
+    // A check made for a different set of ticks, or already carried out, no longer applies.
+    closeBulk(kind);
+  }
+
+  function closeBulk(kind: BulkKind): void {
+    if (pendingBulk?.kind === kind) pendingBulk = null;
+    const panel = bulkConfirm(kind);
+    panel.hidden = true;
+    // Empty it too, so an old check never shows while a new one is being worked out.
+    panel.querySelector('[data-confirm-text]')!.textContent = '';
+    panel.querySelector('[data-confirm-notes]')!.replaceChildren();
+  }
+
+  function redraw(kind: BulkKind): void {
+    if (kind === 'products') renderProducts();
+    else renderCategories();
+  }
+
+  async function prepareBulk(kind: BulkKind, status: Status): Promise<void> {
+    const ids = [...selected[kind]];
+    if (!ids.length) return;
+    closeBulk(kind);
+    const words = WORDS[kind];
+    const notes: string[] = [];
+    let go: { id: string; name: string; category_id?: string }[] = [];
+    let question: string;
+
+    // Read them fresh: someone may have changed one since the list loaded.
+    await fetchCategories();
+    const { data, error } = await supabase
+      .from('hire_products')
+      .select(kind === 'products' ? 'id, title, summary, status, category_id' : 'id, status, category_id')
+      .in(kind === 'products' ? 'id' : 'category_id', ids)
+      .limit(2000);
+    if (error) throw error;
+    const related = (data ?? []) as unknown as { id: string; title?: string; summary?: string | null; status: Status; category_id: string }[];
+    const rows: { id: string; name: string; summary: string | null; status: Status; category_id?: string }[] =
+      kind === 'products'
+        ? related.map((r) => ({ id: r.id, name: r.title ?? '', summary: r.summary ?? null, status: r.status, category_id: r.category_id }))
+        : categories
+            .filter((c) => selected.categories.has(c.id))
+            .map((c) => ({ id: c.id, name: c.name, summary: c.summary, status: c.status }));
+
+    const missing = ids.length - rows.length;
+    if (missing > 0) notes.push(`${plural(missing, 'item has', 'items have')} been deleted since the list loaded and will be left out.`);
+
+    if (status === 'published') {
+      const already = rows.filter((r) => r.status === 'published');
+      const noSummary = rows.filter((r) => r.status !== 'published' && !r.summary?.trim());
+      go = rows.filter((r) => r.status !== 'published' && r.summary?.trim());
+      if (noSummary.length) {
+        notes.push(
+          `Left out because ${noSummary.length === 1 ? 'it has' : 'they have'} no summary yet: ${names(noSummary.map((r) => r.name))}. ` +
+            'Google shows the summary, so add one in the editor first.',
+        );
+      }
+      if (already.length) notes.push(`Already published: ${names(already.map((r) => r.name))}.`);
+      if (kind === 'products') {
+        const hidden = go.filter((r) => categoryById(r.category_id!)?.status !== 'published');
+        if (hidden.length) {
+          notes.push(
+            `Not on the website until their category is published: ` +
+              `${names(hidden.map((r) => `${r.name}" in "${categoryById(r.category_id!)?.name ?? 'a deleted category'}`))}.`,
+          );
+        }
+      } else {
+        const goIds = new Set(go.map((r) => r.id));
+        const appear = related.filter((p) => goIds.has(p.category_id) && p.status === 'published').length;
+        if (appear) {
+          notes.push(`${plural(appear, 'published piece', 'published pieces')} of equipment in ${go.length === 1 ? 'it' : 'them'} will appear too.`);
+        }
+      }
+      question = go.length
+        ? `Publish ${plural(go.length, words.one, words.many)}? ${go.length === 1 ? 'It' : 'They'} can take up to a minute to appear on the website.`
+        : `None of the selected ${words.many} can be published.`;
+    } else {
+      const already = rows.filter((r) => r.status === 'draft');
+      go = rows.filter((r) => r.status === 'published');
+      if (already.length) notes.push(`Already drafts: ${names(already.map((r) => r.name))}.`);
+      if (kind === 'categories') {
+        const goIds = new Set(go.map((r) => r.id));
+        const leave = related.filter((p) => goIds.has(p.category_id) && p.status === 'published').length;
+        if (leave) {
+          notes.push(
+            `The ${plural(leave, 'published piece', 'published pieces')} of equipment in ${go.length === 1 ? 'it' : 'them'} ` +
+              `will leave the website too, until the ${go.length === 1 ? 'category is' : 'categories are'} published again.`,
+          );
+        }
+      }
+      question = go.length
+        ? `Put ${plural(go.length, words.one, words.many)} back to draft? ${go.length === 1 ? 'It leaves' : 'They leave'} the website within a minute.`
+        : `All the selected ${words.many} are drafts already.`;
+    }
+
+    pendingBulk = { kind, status, ids: go.map((r) => r.id) };
+    const panel = bulkConfirm(kind);
+    const text = panel.querySelector<HTMLElement>('[data-confirm-text]')!;
+    text.textContent = question;
+    panel.querySelector('[data-confirm-notes]')!.replaceChildren(
+      ...notes.map((note) => {
+        const item = document.createElement('li');
+        item.textContent = note;
+        return item;
+      }),
+    );
+    const goButton = panel.querySelector<HTMLButtonElement>('[data-confirm-go]')!;
+    goButton.hidden = !go.length;
+    goButton.textContent = status === 'published' ? `Publish ${go.length}` : `Put ${go.length} back to draft`;
+    panel.querySelector<HTMLButtonElement>('[data-confirm-cancel]')!.textContent = go.length ? 'Cancel' : 'Close';
+    panel.hidden = false;
+    text.focus();
+  }
+
+  async function applyBulk(kind: BulkKind): Promise<void> {
+    if (pendingBulk?.kind !== kind || !pendingBulk.ids.length) return;
+    const { status, ids } = pendingBulk;
+    const words = WORDS[kind];
+    // One request: the database changes all of them or none.
+    const { data, error } = await supabase.from(words.table).update({ status }).in('id', ids).select('id');
+    if (error) throw error;
+    const done = (data ?? []).length;
+    pendingBulk = null;
+    selected[kind].clear();
+    await loadList();
+    const lost = ids.length - done;
+    const extra = lost > 0 ? ` ${plural(lost, 'was', 'were')} not changed: ${lost === 1 ? 'it was' : 'they were'} deleted meanwhile.` : '';
+    if (status === 'published') {
+      notify(`Published ${plural(done, words.one, words.many)}. ${done === 1 ? 'It' : 'They'} can take up to a minute to appear on the website.${extra}`);
+    } else {
+      notify(`Put ${plural(done, words.one, words.many)} back to draft. ${done === 1 ? 'It leaves' : 'They leave'} the website within a minute.${extra}`);
+    }
+  }
+
+  for (const kind of ['products', 'categories'] as BulkKind[]) {
+    const bar = bulkBar(kind);
+    const panel = bulkConfirm(kind);
+    bar.querySelectorAll<HTMLButtonElement>('[data-bulk-action]').forEach((button) => {
+      button.addEventListener('click', () => {
+        const action = button.dataset.bulkAction;
+        if (action === 'drafts') {
+          for (const row of draftsShown(kind)) selected[kind].add(row.id);
+          redraw(kind);
+        } else if (action === 'clear') {
+          selected[kind].clear();
+          redraw(kind);
+        } else {
+          void run(() => prepareBulk(kind, action === 'publish' ? 'published' : 'draft'));
+        }
+      });
+    });
+    panel.querySelector('[data-confirm-go]')!.addEventListener('click', () => void run(() => applyBulk(kind)));
+    panel.querySelector('[data-confirm-cancel]')!.addEventListener('click', () => {
+      closeBulk(kind);
+      bar.querySelector<HTMLButtonElement>('[data-bulk-action="publish"]')!.focus();
+    });
   }
 
   filterSelect.addEventListener('change', renderProducts);

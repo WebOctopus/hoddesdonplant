@@ -750,3 +750,88 @@
 .admin__table td p + p {
   margin-top: 0.35rem;
 }
+
+/* ---------- several at once: tick boxes, selection bar, check ---------- */
+
+.admin__bulk {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: 8px;
+  background: var(--tint);
+}
+
+.admin__bulk > p {
+  flex: 1 1 16rem;
+  margin: 0;
+}
+
+.admin__bulk .btn-row {
+  gap: 0.6rem;
+}
+
+.admin .btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.admin__confirm {
+  padding: 1rem 1.25rem;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.admin__confirm > * + * {
+  margin-top: 0.75rem;
+}
+
+.admin__confirm [data-confirm-text] {
+  font-weight: 650;
+}
+
+.admin__confirm [data-confirm-notes]:empty {
+  display: none;
+}
+
+.admin__pick {
+  width: 1.3rem;
+  height: 1.3rem;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.admin__list--select li {
+  grid-template-columns: 1.75rem 1fr;
+}
+
+.admin__list--select li > * {
+  grid-column: 2;
+}
+
+.admin__list--select li > .admin__pick {
+  grid-column: 1;
+  grid-row: 1 / span 4;
+  align-self: start;
+  margin-top: 0.2rem;
+}
+
+@media (min-width: 44rem) {
+  .admin__list--select li {
+    grid-template-columns: 1.75rem 1fr 8rem 10rem auto;
+  }
+
+  .admin__list--select li > * {
+    grid-column: auto;
+  }
+
+  .admin__list--select li > .admin__pick {
+    grid-row: auto;
+    align-self: center;
+    margin-top: 0;
+  }
+}
