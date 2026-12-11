@@ -1,4 +1,4 @@
--- Rollback for draft 02 (hire catalogue tables, policies and storage rules).
+-- Rollback for SG-20261211-03 (hire catalogue tables, policies and storage rules).
 -- Destroys every hire category and product. In a live project, snapshot both
 -- tables into the backup schema first.
 -- The hire-images bucket and its files are left in place: empty and delete the
@@ -14,6 +14,4 @@ drop policy if exists "Hire editors list their own images" on storage.objects;
 drop table if exists public.hire_products;
 drop table if exists public.hire_categories;
 
--- private.set_updated_at() is shared with the blog (draft 01).
--- Drop it only if draft 01 is not applied or has been rolled back first:
--- drop function if exists private.set_updated_at();
+-- private.set_updated_at() stays: the blog (SG-20261211-02) uses it too.

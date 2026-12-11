@@ -1,33 +1,37 @@
--- DRAFT 02 of 02. NOT APPLIED. No change ID yet.
--- Project:   Hoddesdon Plant Hire (Supabase project not created yet)   Stage: build   Access model: public site
+-- SG-20261211-03  Hire catalogue (public site), Hoddesdon Plant Hire
+-- Project: Hoddesdon Plant Hire (keldfmxlrujiufucpmnn)   Stage: build   Access model: public site
 --
 -- What:  Creates the hire catalogue.
 --          public.hire_categories   categories of equipment (Mini Diggers, Dumpers ...)
 --          public.hire_products     one row per piece of equipment for hire
 --          storage bucket           hire-images (public files, editor-only uploads)
---          private.set_updated_at() trigger function that stamps updated_at (shared with the blog)
+--          private.set_updated_at() trigger function that stamps updated_at (shared with
+--                                   the blog; "create or replace" leaves it as it is)
 -- Why:   The client edits their own equipment list. The website reads published
 --        rows with the publishable key and renders them for visitors and Google.
 -- Who can do what after this migration:
---          anon (any visitor)      read published categories and products (public columns only)
+--          anon (any visitor)      read published categories, and published products in a
+--                                  published category (public columns only)
 --          authenticated           the same as a visitor, unless they are an editor
 --          editor                  a signed-in user whose app_metadata.role = 'editor'
 --                                  (set server-side only): read, add, change and delete
 --                                  categories and products, upload images to their own folder
--- Assumes: public.hire_categories, public.hire_products and the hire-images bucket do
---          not exist yet. Safe with or without the secure baseline: every grant is
---          explicit and RLS is switched on here.
--- Before applying: the project must be created by Jamie, added to the guardian
---          register, given a change ID, dry-run and approved. When applied, move
---          this file to supabase/migrations/ named with the version Supabase records.
--- Not tested: this SQL has not been run against any database yet. The dry run
---          (as a visitor, a signed-in non-editor and an editor) is still to do.
+-- Assumes: the secure baseline (SG-20261211-01) is applied, so nothing is granted
+--          automatically and every grant below is explicit. public.hire_categories,
+--          public.hire_products and the hire-images bucket do not exist yet.
+-- Changed from the first draft:
+--   1. no "create schema private" or "revoke all on schema private". The baseline
+--      made the schema, and the revoke would remove the access signed-in users
+--      need for policy helpers such as private.is_server_side();
+--   2. visitors and non-editors see a product only while its category is
+--      published too, so putting a category back to draft hides everything in it
+--      (before, its products stayed public and the site linked them to a 404);
+--   3. policy names shortened to Postgres's 63-character limit (one was 64 and
+--      would have been cut short without warning).
+-- Rollback: supabase/rollbacks/02_hire_catalogue.rollback.sql
+-- Dry run:  supabase/dryruns/02_hire_catalogue.dryrun.sql
 
 set lock_timeout = '5s';
-
--- Helper schema that is never exposed through the API.
-create schema if not exists private;
-revoke all on schema private from public, anon, authenticated;
 
 -- ---------------------------------------------------------------- categories
 
@@ -138,12 +142,14 @@ grant all on public.hire_products to service_role;
 
 -- ------------------------------------------------------------------ policies
 -- Editor check: role comes from app_metadata, which users cannot edit themselves.
+-- A product counts as published only while its category is published too.
+-- Policy names stay within Postgres's 63-character limit.
 
 create policy "Visitors read published hire categories"
   on public.hire_categories for select to anon
   using (status = 'published');
 
-create policy "Signed-in users read published hire categories, editors read all"
+create policy "Users read published hire categories, editors read all"
   on public.hire_categories for select to authenticated
   using (
     status = 'published'
@@ -163,14 +169,26 @@ create policy "Editors delete hire categories"
   on public.hire_categories for delete to authenticated
   using (((select auth.jwt()) -> 'app_metadata' ->> 'role') = 'editor');
 
-create policy "Visitors read published hire products"
+create policy "Visitors read published hire products in published categories"
   on public.hire_products for select to anon
-  using (status = 'published');
-
-create policy "Signed-in users read published hire products, editors read all"
-  on public.hire_products for select to authenticated
   using (
     status = 'published'
+    and exists (
+      select 1 from public.hire_categories c
+      where c.id = hire_products.category_id and c.status = 'published'
+    )
+  );
+
+create policy "Users read published hire products, editors read all"
+  on public.hire_products for select to authenticated
+  using (
+    (
+      status = 'published'
+      and exists (
+        select 1 from public.hire_categories c
+        where c.id = hire_products.category_id and c.status = 'published'
+      )
+    )
     or ((select auth.jwt()) -> 'app_metadata' ->> 'role') = 'editor'
   );
 

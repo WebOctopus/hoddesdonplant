@@ -48,8 +48,8 @@ Not checked, because it needs a deployed site or a database:
 ## 3. Not built yet
 
 - **Equipment editor.** /admin edits blog articles only. The client cannot yet
-  add or edit equipment themselves. That is the next piece of build, after the
-  database draft below is approved.
+  add or edit equipment themselves. That is the next piece of build: the
+  database tables for it are in place (section 4).
 - **AI chat assistant.** Left until last, as planned.
 - **Photos.** Every image slot shows "Photo to follow".
 - **Open Graph share image.** None set, so shared links show no picture.
@@ -71,28 +71,18 @@ Applied:
 | --- | --- | --- |
 | SG-20261211-01 | `20261211101400_secure_baseline` | Secure baseline. Nothing new is reachable through the API until a migration grants it, RLS switches on for every new table, new views run as the caller, and the `private` and `backup` schemas exist. Also stops anyone calling Supabase's original `public.rls_auto_enable()`. Security advisor clean afterwards. |
 | SG-20261211-02 | `20261211102445_blog_public_site` | Blog: `blog_categories`, `blog_posts`, the `blog-images` bucket and the shared `private.set_updated_at()` trigger. The First Place EMS blog SQL without its `private` schema lines. Tested after applying as a visitor, a signed-in non-editor and an editor. |
+| SG-20261211-03 | `20261211104404_hire_catalogue` | Hire catalogue: `hire_categories`, `hire_products` and the `hire-images` bucket. Visitors see a product only while both it and its category are published, so putting a category back to draft hides everything in it. Tested after applying as a visitor, a signed-in non-editor and an editor. |
 
 Their dry runs and rollbacks are in `supabase/dryruns/` and `supabase/rollbacks/`.
 The rollbacks have not been tested.
 
-Still in `supabase/drafts/`, not applied:
-
-| File | What it creates |
-| --- | --- |
-| `02_hire_catalogue.sql` | `hire_categories`, `hire_products` and a `hire-images` bucket, with row level security on the same pattern as the blog |
-
-Draft 02 revokes all access to the `private` schema from signed-in users,
-which would undo part of the baseline. That line comes out before it is
-dry-run. Draft 02 is new SQL and has not been run against any database. It
-needs a dry run as a visitor, a signed-in non-editor and an editor before it
-is approved.
+Nothing is waiting in `supabase/drafts/`.
 
 Still needed from Jamie:
 
-1. Approve draft 02 with its own change ID after its dry run.
-2. Create two test logins (auto-confirm, fake `@example.invalid` addresses)
+1. Create two test logins (auto-confirm, fake `@example.invalid` addresses)
    and send their user IDs, for the isolation sweep.
-3. Create the client's login and give it editor access, as on First Place EMS.
+2. Create the client's login and give it editor access, as on First Place EMS.
 
 ## 5. Waiting on the client
 
