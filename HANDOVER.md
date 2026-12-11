@@ -115,18 +115,21 @@ Not checked, because it needs a deployed site or a database:
 - Real email delivery. No email has actually been sent through Resend: there
   is no API key or verified sending domain yet. Send a test of both forms from
   the deployed site once the three Resend variables are set.
-- Anything that talks to the real Supabase project from the website. The
-  catalogue queries and both editors have only been run against example data or
-  a stand-in. Sign in at /admin as test-b once the Supabase URL and publishable
-  key are in `.env` (or Netlify) to try them for real.
+- The editors' tests ran against a stand-in for Supabase. Jamie has used them
+  against the real project, and on 11 December the deployed site at
+  https://hoddesdonplanthire.netlify.app showed the real dumpers, photos and
+  prices from Supabase.
 
 ## 3. Not built yet
 
 - **AI chat assistant.** Left until last, as planned.
-- **Photos.** Every image slot shows "Photo to follow".
+- **Photos.** Equipment without a photo shows "Photo to follow". The dumpers
+  have theirs; the rest of the range still needs photos.
 - **Open Graph share image.** None set, so shared links show no picture.
-- **Netlify site.** Not created. The code is on GitHub
-  (WebOctopus/hoddesdonplant), ready to connect.
+- **Netlify site.** Live at https://hoddesdonplanthire.netlify.app, built
+  from `main` on GitHub (WebOctopus/hoddesdonplant), with the two Supabase
+  variables set. Still to do: the three Resend variables, the custom domain,
+  and the launch switch.
 - **Resend.** Needs an API key, a verified sending domain and the three
   environment variables (see README). The client's own domain cannot be
   verified until its DNS is back under control, so a domain you already have
