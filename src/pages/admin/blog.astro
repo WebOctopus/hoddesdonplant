@@ -46,6 +46,7 @@ import { site } from '../../config/site';
             <button type="button" data-cmd="bullet">Bullet list</button>
             <button type="button" data-cmd="ordered">Numbered list</button>
             <button type="button" data-cmd="quote">Quote</button>
+            <button type="button" data-cmd="table">Table</button>
             <button type="button" data-cmd="link">Link</button>
             <button type="button" data-cmd="image">Image</button>
             <button type="button" data-cmd="undo">Undo</button>
@@ -62,6 +63,14 @@ import { site } from '../../config/site';
             <input id="image-alt" type="text" maxlength="200" />
             <button class="btn btn--small" type="button" data-action="insert-image">Insert image</button>
             <button class="btn btn--ghost btn--small" type="button" data-action="cancel-image">Cancel</button>
+          </div>
+          <div class="admin__inline" data-inline="table" hidden>
+            <span class="admin__inline-label">Table</span>
+            <button class="btn btn--ghost btn--small" type="button" data-table="add-row">Add row</button>
+            <button class="btn btn--ghost btn--small" type="button" data-table="add-column">Add column</button>
+            <button class="btn btn--ghost btn--small" type="button" data-table="delete-row">Delete row</button>
+            <button class="btn btn--ghost btn--small" type="button" data-table="delete-column">Delete column</button>
+            <button class="btn btn--ghost btn--small" type="button" data-table="delete-table">Delete table</button>
           </div>
           <input type="file" accept="image/jpeg,image/png,image/webp" data-file="body" hidden />
           <div class="admin__body prose" data-editor aria-labelledby="body-label"></div>

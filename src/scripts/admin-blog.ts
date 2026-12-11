@@ -6,6 +6,7 @@
 import { Editor } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import Image from '@tiptap/extension-image';
+import { TableKit } from '@tiptap/extension-table';
 import { site } from '../config/site';
 import { formatDateTime, slugify, startAdmin, type Admin } from './admin-core';
 
@@ -61,6 +62,7 @@ function start(admin: Admin): void {
   const bodyFileInput = q<HTMLInputElement>('[data-file="body"]');
   const linkPanel = q('[data-inline="link"]');
   const imagePanel = q('[data-inline="image"]');
+  const tablePanel = q('[data-inline="table"]');
   const linkUrlInput = q<HTMLInputElement>('#link-url');
   const imageAltInput = q<HTMLInputElement>('#image-alt');
   const publishButton = q<HTMLButtonElement>('[data-action="publish"]');
@@ -144,6 +146,8 @@ function start(admin: Admin): void {
           link: { openOnClick: false, autolink: true, defaultProtocol: 'https' },
         }),
         Image,
+        // Tables pasted from documents keep their rows and columns. No dragging to resize.
+        TableKit.configure({ table: { resizable: false } }),
       ],
       content: '',
       editorProps: {
@@ -158,6 +162,7 @@ function start(admin: Admin): void {
   }
 
   const toolbarState: Record<string, (e: Editor) => boolean> = {
+    table: (e) => e.isActive('table'),
     h2: (e) => e.isActive('heading', { level: 2 }),
     h3: (e) => e.isActive('heading', { level: 3 }),
     bold: (e) => e.isActive('bold'),
@@ -171,11 +176,40 @@ function start(admin: Admin): void {
   function refreshToolbar(): void {
     const e = editor;
     if (!e) return;
+    tablePanel.hidden = !e.isActive('table');
     scope.querySelectorAll<HTMLButtonElement>('[data-cmd]').forEach((button) => {
       const check = toolbarState[button.dataset.cmd ?? ''];
       if (check) button.setAttribute('aria-pressed', String(check(e)));
     });
   }
+
+  scope.querySelectorAll<HTMLButtonElement>('[data-cmd], [data-table]').forEach((button) => {
+    // Keep the cursor in the text while a button is pressed, so typing carries on where it was.
+    button.addEventListener('mousedown', (event) => event.preventDefault());
+  });
+
+  scope.querySelectorAll<HTMLButtonElement>('[data-table]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const chain = ensureEditor().chain().focus();
+      switch (button.dataset.table) {
+        case 'add-row':
+          chain.addRowAfter().run();
+          break;
+        case 'add-column':
+          chain.addColumnAfter().run();
+          break;
+        case 'delete-row':
+          chain.deleteRow().run();
+          break;
+        case 'delete-column':
+          chain.deleteColumn().run();
+          break;
+        case 'delete-table':
+          chain.deleteTable().run();
+          break;
+      }
+    });
+  });
 
   scope.querySelectorAll<HTMLButtonElement>('[data-cmd]').forEach((button) => {
     button.addEventListener('click', () => {
@@ -202,6 +236,13 @@ function start(admin: Admin): void {
           break;
         case 'quote':
           chain.toggleBlockquote().run();
+          break;
+        case 'table':
+          if (e.isActive('table')) {
+            notify('The cursor is already in a table. Use the table buttons below the toolbar to add rows or columns.', 'error');
+            break;
+          }
+          chain.insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run();
           break;
         case 'undo':
           chain.undo().run();
@@ -380,6 +421,7 @@ function start(admin: Admin): void {
     ensureEditor().commands.setContent(post?.content_html ?? '');
     linkPanel.hidden = true;
     imagePanel.hidden = true;
+    tablePanel.hidden = true;
     pendingImage = null;
     filling = false;
     admin.dirty.value = false;

@@ -446,3 +446,26 @@
     display: none;
   }
 }
+
+/* Tables in the blog editor */
+.admin__body .tableWrapper {
+  overflow-x: auto;
+}
+
+.admin__body .tiptap td,
+.admin__body .tiptap th {
+  position: relative;
+  min-width: 4rem;
+}
+
+.admin__body .tiptap .selectedCell::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgb(255 107 0 / 0.15);
+  pointer-events: none;
+}
+
+.admin__inline-label {
+  font-weight: 650;
+}
