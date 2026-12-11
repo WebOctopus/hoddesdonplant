@@ -28,8 +28,13 @@ Written 10 December 2026, updated 11 December 2026 (spreadsheet import and bulk 
   - /admin/photos: the shared Photos library. Drop in photos or a whole
     folder; each keeps its file name. Rename and describe them, see which
     equipment uses each one, and delete unused ones. "Match by file name"
-    attaches photos named after an item's web address (`slug.jpg`,
-    `slug-2.jpg` ...) and saves those items as drafts. In the equipment
+    lists every photo not on any equipment yet with a suggested item: an
+    exact web address (`slug.jpg`, `slug-2.jpg` ...) always matches, and
+    otherwise it goes by the tonnage and words in the name
+    (`3T-Dumper-Front.jpg` to "3 Ton Front Tip Dumper"). When two items fit
+    equally well it asks the editor to choose instead of guessing. Every
+    suggestion can be changed before anything is attached, and the items
+    that get photos are saved as drafts. In the equipment
     editor, "Choose from library" adds photos already uploaded, and "Add
     photos" files new ones in the library too.
   - "Import or export" in the equipment editor: export categories or
@@ -83,6 +88,11 @@ Written 10 December 2026, updated 11 December 2026 (spreadsheet import and bulk 
   or refused by the database, saves nothing; wrong files, Excel workbooks and
   older Excel "CSV" files with a £ sign are handled; and a category going
   back to draft warns about the equipment it hides.
+- Match by file name was checked with the client's real photo names and
+  equipment (17 browser checks, plus 22 checks of the matching rules): each
+  dumper photo is suggested to the right size, `3T-Dumper-Side.jpg` asks for a
+  choice between the two 3 tonne dumpers, photos already on equipment are left
+  alone, and only the choices made are saved.
 - Publishing several at once was checked the same way (28 browser checks):
   ticking and "Select all drafts", the check before going ahead, items without
   a summary left out, a single request that changes only the status, ticks

@@ -12,23 +12,25 @@ import {
   mediaUrl,
   nameKey,
   nameProblem,
-  stem,
   type MediaRow,
   type UsedBy,
 } from './admin-media';
+import { suggestMatches, type PhotoMatch } from './admin-match';
 
 interface ProductRow {
   id: string;
   slug: string;
   title: string;
+  make: string | null;
+  model: string | null;
+  category_id: string;
   status: 'draft' | 'published';
   images: { url: string; alt: string }[] | null;
 }
 
-interface Match {
-  product: ProductRow;
-  add: { media: MediaRow; url: string; order: number }[];
-  overflow: number;
+interface CategoryRow {
+  id: string;
+  name: string;
 }
 
 const MAX_PHOTOS = 12;
@@ -61,11 +63,16 @@ function start(admin: Admin): void {
   folderInput.webkitdirectory = true;
   const matchesEl = q<HTMLUListElement>('[data-matches]');
   const matchSummaryEl = q('[data-match-summary]');
+  const matchNotesEl = q<HTMLUListElement>('[data-match-notes]');
   const applyMatchButton = q<HTMLButtonElement>('[data-action="apply-match"]');
 
   let library: MediaRow[] = [];
   let usage = new Map<string, UsedBy[]>();
-  let pending: Match[] = [];
+  // The match screen: a suggestion per unused photo, and the editor's choice for each.
+  let matches: PhotoMatch[] = [];
+  const choice = new Map<string, string>();
+  let matchProducts = new Map<string, ProductRow>();
+  let matchMedia = new Map<string, MediaRow>();
 
   const usedBy = (row: MediaRow) => usage.get(mediaUrl(admin, row.path)) ?? [];
 
@@ -246,125 +253,208 @@ function start(admin: Admin): void {
   });
 
   // ---------- match by file name ----------
+  // Only photos not on any equipment yet are matched, so nothing already in use moves.
+  // Each gets a suggestion (see admin-match.ts) in a drop-down the editor can change.
 
   async function prepareMatch(): Promise<void> {
-    const [{ data, error }, freshLibrary] = await Promise.all([
-      supabase.from('hire_products').select('id, slug, title, status, images').limit(2000),
+    const [products, cats, freshLibrary, freshUsage] = await Promise.all([
+      supabase.from('hire_products').select('id, slug, title, make, model, category_id, status, images').limit(2000),
+      supabase.from('hire_categories').select('id, name').order('sort_order').order('name'),
       fetchLibrary(admin),
+      fetchUsage(admin),
     ]);
-    if (error) throw error;
+    if (products.error) throw products.error;
+    if (cats.error) throw cats.error;
     library = freshLibrary;
-    const products = (data ?? []) as ProductRow[];
-    const bySlug = new Map(products.map((p) => [p.slug, p]));
+    usage = freshUsage;
+    const productRows = (products.data ?? []) as ProductRow[];
+    matchProducts = new Map(productRows.map((p) => [p.id, p]));
+    const unused = library.filter((row) => usedBy(row).length === 0);
+    matchMedia = new Map(unused.map((row) => [row.id, row]));
 
-    // "slug.jpg" is photo 1; "slug-2.jpg" photo 2, and so on. An exact web address wins,
-    // so a photo called "dumper-2.jpg" goes to equipment called dumper-2 if there is one.
-    const found = new Map<string, Match['add']>();
-    for (const media of library) {
-      const s = stem(media.file_name);
-      let product = bySlug.get(s);
-      let order = 1;
-      if (!product) {
-        const numbered = s.match(/^(.+)-(\d{1,2})$/);
-        if (numbered) {
-          product = bySlug.get(numbered[1]!);
-          order = Number(numbered[2]);
-        }
-      }
-      if (!product) continue;
-      const list = found.get(product.id) ?? [];
-      list.push({ media, url: mediaUrl(admin, media.path), order });
-      found.set(product.id, list);
-    }
-
-    pending = [];
-    for (const product of products) {
-      const candidates = (found.get(product.id) ?? []).sort(
-        (a, b) => a.order - b.order || a.media.file_name.localeCompare(b.media.file_name),
-      );
-      const existing = new Set((product.images ?? []).map((i) => i.url));
-      const fresh = candidates.filter((c) => !existing.has(c.url));
-      if (!fresh.length) continue;
-      const room = Math.max(0, MAX_PHOTOS - existing.size);
-      pending.push({ product, add: fresh.slice(0, room), overflow: Math.max(0, fresh.length - room) });
-    }
-    pending.sort((a, b) => a.product.title.localeCompare(b.product.title));
-    renderMatch();
+    matches = suggestMatches(unused, productRows);
+    choice.clear();
+    for (const m of matches) choice.set(m.photo.id, m.productId ?? '');
+    renderMatch((cats.data ?? []) as CategoryRow[]);
     admin.show('match');
   }
 
-  function renderMatch(): void {
-    const photos = pending.reduce((n, m) => n + m.add.length, 0);
-    const live = pending.filter((m) => m.product.status === 'published' && m.add.length).length;
-    applyMatchButton.hidden = photos === 0;
-
-    if (!photos) {
-      matchSummaryEl.textContent =
-        'No new matches. Either no photo is named after a web address, or the matching photos are already attached.';
-    } else {
-      matchSummaryEl.textContent =
-        `${photos} ${photos === 1 ? 'photo matches' : 'photos match'} ${pending.length} ` +
-        `${pending.length === 1 ? 'piece' : 'pieces'} of equipment. They will be added after any photos already there.` +
-        (live
-          ? ` ${live} ${live === 1 ? 'is' : 'are'} on the website now and will go back to draft until you publish again.`
-          : ' Each one is saved as a draft.');
+  /** One drop-down, built once and copied into every row. */
+  function productSelect(categories: CategoryRow[]): HTMLSelectElement {
+    const select = document.createElement('select');
+    const none = document.createElement('option');
+    none.value = '';
+    none.textContent = "Don't attach";
+    select.append(none);
+    const byCategory = new Map<string, ProductRow[]>();
+    for (const p of matchProducts.values()) byCategory.set(p.category_id, [...(byCategory.get(p.category_id) ?? []), p]);
+    for (const category of categories) {
+      const list = (byCategory.get(category.id) ?? []).sort((a, b) => a.title.localeCompare(b.title, 'en', { numeric: true }));
+      if (!list.length) continue;
+      const group = document.createElement('optgroup');
+      group.label = category.name;
+      for (const p of list) {
+        const option = document.createElement('option');
+        option.value = p.id;
+        option.textContent = p.title;
+        group.append(option);
+      }
+      select.append(group);
     }
+    return select;
+  }
 
+  function reasonText(m: PhotoMatch): string {
+    if (m.reason === 'exact') return 'Named after its web address.';
+    if (m.reason === 'suggested') return `Suggested from the name: ${m.because}.`;
+    if (m.reason === 'choose') {
+      return `${m.candidates.length} pieces of equipment fit equally well (${m.because}). Choose one.`;
+    }
+    return 'No match found from the name. Choose one, or leave it.';
+  }
+
+  function renderMatch(categories: CategoryRow[]): void {
+    const base = productSelect(categories);
     matchesEl.replaceChildren(
-      ...pending.map((match) => {
+      ...matches.map((m) => {
+        const media = matchMedia.get(m.photo.id)!;
         const item = document.createElement('li');
-        const title = document.createElement('strong');
-        title.textContent = match.product.title;
-        const sub = document.createElement('span');
-        sub.className = 'admin__sub';
-        sub.textContent = match.add.map((a) => a.media.file_name).join(', ');
-        title.append(sub);
+        item.className = 'admin__pair';
+        item.dataset.reason = m.reason;
 
-        const thumbs = document.createElement('span');
-        thumbs.className = 'admin__thumbs';
-        for (const a of match.add) {
-          const img = document.createElement('img');
-          img.src = a.url;
-          img.alt = '';
-          thumbs.append(img);
+        const img = document.createElement('img');
+        img.src = mediaUrl(admin, media.path);
+        img.alt = '';
+        img.loading = 'lazy';
+
+        const text = document.createElement('div');
+        const name = document.createElement('strong');
+        name.textContent = media.file_name;
+        const why = document.createElement('span');
+        why.className = 'small admin__pair-why';
+        why.textContent = reasonText(m);
+        text.append(name, why);
+
+        const field = document.createElement('label');
+        field.className = 'admin__pair-pick';
+        const caption = document.createElement('span');
+        caption.className = 'small muted';
+        caption.textContent = 'Attach to';
+        const select = base.cloneNode(true) as HTMLSelectElement;
+        if (m.reason === 'choose') {
+          // The equally good fits first, so the choice is one click.
+          const group = document.createElement('optgroup');
+          group.label = 'Best fits';
+          for (const id of m.candidates) {
+            const option = document.createElement('option');
+            option.value = id;
+            option.textContent = matchProducts.get(id)?.title ?? id;
+            group.append(option);
+          }
+          select.firstElementChild!.after(group); // straight after "Don't attach"
         }
+        select.value = choice.get(m.photo.id) ?? '';
+        const live = document.createElement('span');
+        live.className = 'small admin__pair-live';
+        const showLive = () => {
+          live.textContent =
+            matchProducts.get(select.value)?.status === 'published' ? 'On the website now: goes back to draft.' : '';
+        };
+        showLive();
+        select.addEventListener('change', () => {
+          choice.set(m.photo.id, select.value);
+          showLive();
+          summariseMatch();
+        });
+        field.append(caption, select, live);
 
-        const note = document.createElement('span');
-        note.className = 'small';
-        const notes = [];
-        if (match.product.status === 'published') notes.push('Live now: goes back to draft');
-        if (match.overflow) notes.push(`${match.overflow} more did not fit (12 photos at most)`);
-        note.textContent = notes.join('. ');
-
-        item.append(title, thumbs, note);
+        item.append(img, text, field);
         return item;
       }),
     );
+    summariseMatch();
+  }
+
+  /** What pressing the button would do now, for the photos and equipment chosen. */
+  function plannedMatch(): { product: ProductRow; add: PhotoMatch[]; overflow: number }[] {
+    const groups = new Map<string, PhotoMatch[]>();
+    for (const m of matches) {
+      const id = choice.get(m.photo.id);
+      if (id) groups.set(id, [...(groups.get(id) ?? []), m]);
+    }
+    return [...groups]
+      .map(([id, list]) => {
+        const product = matchProducts.get(id)!;
+        const add = list.sort((a, b) => a.order - b.order || a.photo.file_name.localeCompare(b.photo.file_name, 'en', { numeric: true }));
+        const room = Math.max(0, MAX_PHOTOS - (product.images ?? []).length);
+        return { product, add: add.slice(0, room), overflow: Math.max(0, add.length - room) };
+      })
+      .sort((a, b) => a.product.title.localeCompare(b.product.title, 'en', { numeric: true }));
+  }
+
+  function summariseMatch(): void {
+    const plan = plannedMatch().filter((g) => g.add.length || g.overflow);
+    const photos = plan.reduce((n, g) => n + g.add.length, 0);
+    const items = plan.filter((g) => g.add.length).length;
+    const live = plan.filter((g) => g.add.length && g.product.status === 'published').length;
+    const undecided = matches.filter((m) => m.reason === 'choose' && !choice.get(m.photo.id)).length;
+    const notes: string[] = [];
+
+    if (!matches.length) {
+      matchSummaryEl.textContent = 'No new matches. Every photo in the library is already on a piece of equipment.';
+    } else if (!photos) {
+      matchSummaryEl.textContent = 'Nothing chosen to attach yet. Pick equipment for the photos below.';
+    } else {
+      matchSummaryEl.textContent =
+        `${photos} ${photos === 1 ? 'photo' : 'photos'} will be attached to ${items} ` +
+        `${items === 1 ? 'piece' : 'pieces'} of equipment, after any photos already there, and saved as drafts.` +
+        (live ? ` ${live} ${live === 1 ? 'is' : 'are'} on the website now and will go back to draft until you publish again.` : '');
+    }
+    if (undecided) notes.push(`${undecided} ${undecided === 1 ? 'photo needs' : 'photos need'} you to choose the equipment.`);
+    for (const g of plan.filter((p) => p.overflow)) {
+      notes.push(`"${g.product.title}" has room for ${MAX_PHOTOS} photos, so ${g.overflow} will be left off.`);
+    }
+    matchNotesEl.replaceChildren(
+      ...notes.map((note) => {
+        const li = document.createElement('li');
+        li.textContent = note;
+        return li;
+      }),
+    );
+    matchNotesEl.hidden = !notes.length;
+    applyMatchButton.hidden = photos === 0;
+    applyMatchButton.textContent = `Attach ${photos} ${photos === 1 ? 'photo' : 'photos'}`;
   }
 
   async function applyMatch(): Promise<void> {
-    const work = pending.filter((m) => m.add.length);
+    const work = plannedMatch().filter((g) => g.add.length);
     const failed: string[] = [];
     let photos = 0;
-    for (const [i, match] of work.entries()) {
-      notify(`Attaching photos ${i + 1} of ${work.length}: ${match.product.title}`);
+    for (const [i, group] of work.entries()) {
+      notify(`Attaching photos ${i + 1} of ${work.length}: ${group.product.title}`);
+      const existing = group.product.images ?? [];
+      const known = new Set(existing.map((image) => image.url));
       const images = [
-        ...(match.product.images ?? []),
-        ...match.add.map((a) => ({ url: a.url, alt: a.media.alt ?? '' })),
+        ...existing,
+        ...group.add
+          .map((m) => matchMedia.get(m.photo.id)!)
+          .map((media) => ({ url: mediaUrl(admin, media.path), alt: media.alt ?? '' }))
+          .filter((image) => !known.has(image.url)),
       ];
       // Imports and matches always leave equipment as a draft to review.
       const { error } = await supabase
         .from('hire_products')
         .update({ images, status: 'draft' })
-        .eq('id', match.product.id);
+        .eq('id', group.product.id);
       if (error) {
         console.error(error);
-        failed.push(match.product.title);
+        failed.push(group.product.title);
       } else {
-        photos += match.add.length;
+        photos += images.length - existing.length;
       }
     }
-    pending = [];
+    matches = [];
+    choice.clear();
     await loadLibrary();
     const done = work.length - failed.length;
     notify(
@@ -379,7 +469,8 @@ function start(admin: Admin): void {
   applyMatchButton.addEventListener('click', () => void run(applyMatch));
   scope.querySelectorAll<HTMLButtonElement>('[data-action="back"]').forEach((button) =>
     button.addEventListener('click', () => {
-      pending = [];
+      matches = [];
+      choice.clear();
       void run(loadLibrary);
     }),
   );

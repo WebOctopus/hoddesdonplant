@@ -24,9 +24,10 @@ import AdminShell from '../../components/AdminShell.astro';
     </div>
 
     <p class="admin__note measure">
-      Tip: name a photo after a piece of equipment's web address, such as{' '}
-      <code>1-5-tonne-mini-digger.jpg</code>, then <code>1-5-tonne-mini-digger-2.jpg</code> for the next one.{' '}
-      "Match by file name" will attach them in that order.
+      Tip: "Match by file name" suggests the equipment for each photo not used yet, from the tonnage and words in
+      its name, such as <code>3T-Front-Tip-Dumper.jpg</code> or <code>kubota-u10.jpg</code>. You check every
+      suggestion before anything is attached. A name that is exactly a web address, such as{' '}
+      <code>1-5-tonne-mini-digger.jpg</code> then <code>1-5-tonne-mini-digger-2.jpg</code>, always matches, in that order.
     </p>
 
     <div class="admin__tools">
@@ -55,12 +56,17 @@ import AdminShell from '../../components/AdminShell.astro';
       <button class="btn btn--ghost btn--small" type="button" data-action="back">Back to photos</button>
     </div>
     <h1>Match by file name</h1>
-    <p class="measure" data-match-summary></p>
-    <ul class="admin__list admin__matches" data-matches></ul>
+    <p class="measure admin__summary" data-match-summary></p>
+    <ul class="admin__points measure" data-match-notes hidden></ul>
+    <p class="small muted measure">
+      Each photo not on any equipment yet is listed with a suggestion. Change any of them with the drop-down, or
+      choose "Don't attach".
+    </p>
     <div class="btn-row">
       <button class="btn" type="button" data-action="apply-match">Attach these photos</button>
       <button class="btn btn--ghost" type="button" data-action="back">Cancel</button>
     </div>
+    <ul class="admin__pairs" data-matches></ul>
   </section>
 
   <template data-media-template>
