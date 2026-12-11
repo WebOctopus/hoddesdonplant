@@ -13,6 +13,7 @@ import {
   type Admin,
   type RichText,
 } from './admin-core';
+import { addToLibrary, fetchLibrary, mediaUrl, nameKey, type MediaRow } from './admin-media';
 
 type Status = 'draft' | 'published';
 
@@ -591,20 +592,109 @@ function start(admin: Admin): void {
     const room = LIMIT.photos - photos.length;
     const batch = files.slice(0, room);
     void run(async () => {
+      // Every upload also goes into the shared library. A name already there gets " (2)".
+      const taken = new Set((await fetchLibrary(admin)).map((row) => nameKey(row.file_name)));
+      const renamed: string[] = [];
+      const wrongType: string[] = [];
+      let added = 0;
       for (const [i, file] of batch.entries()) {
         notify(batch.length > 1 ? `Uploading photo ${i + 1} of ${batch.length}.` : 'Uploading the photo.');
-        photos.push({ url: await admin.uploadImage(BUCKET, file), alt: '' });
+        const result = await addToLibrary(admin, file, taken, 'rename');
+        if (!('added' in result)) {
+          wrongType.push(result.name);
+          continue;
+        }
+        if (result.added.file_name !== file.name) renamed.push(`"${result.added.file_name}"`);
+        photos.push({ url: result.url, alt: '' });
+        added += 1;
         renderPhotos();
         dirty.value = true;
       }
-      const skipped = files.length - batch.length;
-      notify(
-        skipped > 0
-          ? `Added ${batch.length}. ${skipped} more did not fit: there is room for ${LIMIT.photos} photos.`
-          : 'Photos added. Describe each one, then save to keep them.',
-        skipped > 0 ? 'error' : 'info',
-      );
+      const notFitted = files.length - batch.length;
+      const parts = [added ? 'Photos added. Describe each one, then save to keep them.' : 'No photos added.'];
+      if (renamed.length) parts.push(`Saved in the library as ${renamed.join(', ')} because the name was taken.`);
+      if (wrongType.length) parts.push(`Left out ${wrongType.join(', ')}: use JPEG, PNG or WebP.`);
+      if (notFitted > 0) parts.push(`${notFitted} more did not fit: there is room for ${LIMIT.photos} photos.`);
+      notify(parts.join(' '), notFitted > 0 || wrongType.length ? 'error' : 'info');
     });
+  });
+
+  // ---------- choose from the shared library ----------
+
+  const picker = q<HTMLDialogElement>('[data-picker]');
+  const pickerGrid = q<HTMLUListElement>('[data-picker-grid]');
+  const pickerEmpty = q('[data-picker-empty]');
+  const pickerSearch = q<HTMLInputElement>('#picker-search');
+  const pickerCount = q('[data-picker-count]');
+  let pickable: MediaRow[] = [];
+  const picked = new Set<string>();
+
+  function renderPicker(): void {
+    const term = nameKey(pickerSearch.value);
+    const shown = pickable.filter((row) => !term || nameKey(row.file_name).includes(term));
+    pickerEmpty.hidden = pickable.length > 0;
+    pickerCount.textContent = picked.size ? `${picked.size} selected` : '';
+    pickerGrid.replaceChildren(
+      ...shown.map((row) => {
+        const item = document.createElement('li');
+        const label = document.createElement('label');
+        const box = document.createElement('input');
+        box.type = 'checkbox';
+        box.checked = picked.has(row.id);
+        box.addEventListener('change', () => {
+          if (box.checked) {
+            if (photos.length + picked.size >= LIMIT.photos) {
+              box.checked = false;
+              notify(`There is room for ${LIMIT.photos} photos.`, 'error');
+              return;
+            }
+            picked.add(row.id);
+          } else picked.delete(row.id);
+          pickerCount.textContent = picked.size ? `${picked.size} selected` : '';
+        });
+        const img = document.createElement('img');
+        img.src = mediaUrl(admin, row.path);
+        img.alt = '';
+        img.loading = 'lazy';
+        const name = document.createElement('span');
+        name.className = 'small';
+        name.textContent = row.file_name;
+        label.append(box, img, name);
+        item.append(label);
+        return item;
+      }),
+    );
+  }
+
+  q('[data-action="choose-library"]').addEventListener('click', () => {
+    if (photos.length >= LIMIT.photos) {
+      notify(`There is room for ${LIMIT.photos} photos. Remove one to add another.`, 'error');
+      return;
+    }
+    void run(async () => {
+      const attached = new Set(photos.map((p) => p.url));
+      pickable = (await fetchLibrary(admin)).filter((row) => !attached.has(mediaUrl(admin, row.path)));
+      picked.clear();
+      pickerSearch.value = '';
+      renderPicker();
+      picker.showModal();
+      pickerSearch.focus();
+    });
+  });
+
+  pickerSearch.addEventListener('input', renderPicker);
+  q('[data-action="picker-cancel"]').addEventListener('click', () => picker.close());
+
+  q('[data-action="picker-add"]').addEventListener('click', () => {
+    const chosen = pickable.filter((row) => picked.has(row.id));
+    for (const row of chosen.slice(0, LIMIT.photos - photos.length)) {
+      photos.push({ url: mediaUrl(admin, row.path), alt: row.alt ?? '' });
+    }
+    picker.close();
+    if (!chosen.length) return;
+    renderPhotos();
+    dirty.value = true;
+    notify(`Added ${chosen.length} ${chosen.length === 1 ? 'photo' : 'photos'} from the library. Save to keep them.`);
   });
 
   async function openProduct(id: string | null): Promise<void> {

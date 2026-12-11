@@ -30,6 +30,8 @@ export interface Admin {
   notify(message: string, kind?: Kind): void;
   run(task: () => Promise<void>, messages?: Messages): Promise<void>;
   uploadImage(bucket: string, file: File): Promise<string>;
+  /** Like uploadImage, but also returns where the file sits in the bucket. */
+  uploadImageWithPath(bucket: string, file: File): Promise<{ path: string; url: string }>;
   dirty: { value: boolean };
 }
 
@@ -158,6 +160,10 @@ export function startAdmin(options: Options): Admin | null {
   }
 
   async function uploadImage(bucket: string, file: File): Promise<string> {
+    return (await uploadImageWithPath(bucket, file)).url;
+  }
+
+  async function uploadImageWithPath(bucket: string, file: File): Promise<{ path: string; url: string }> {
     if (!session) throw new Problem('You have been signed out. Sign in again and retry.');
     const blob = await prepareImage(file);
     const extension = blob.type === 'image/webp' ? 'webp' : 'jpg';
@@ -168,7 +174,7 @@ export function startAdmin(options: Options): Admin | null {
       .from(bucket)
       .upload(path, blob, { contentType: blob.type, cacheControl: '31536000', upsert: false });
     if (error) throw error;
-    return supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl;
+    return { path, url: supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl };
   }
 
   const admin: Admin = {
@@ -181,6 +187,7 @@ export function startAdmin(options: Options): Admin | null {
     notify,
     run,
     uploadImage,
+    uploadImageWithPath,
     dirty,
   };
 

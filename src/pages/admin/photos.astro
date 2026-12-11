@@ -1,0 +1,88 @@
+---
+// The shared Photos library: drop photos in, name and describe them, and attach
+// them to equipment by file name. Data: public.hire_media (SG-20261211-05).
+import AdminShell from '../../components/AdminShell.astro';
+---
+
+<AdminShell title="Photos" current="photos">
+  <!-- ===================================================== library -->
+  <section class="admin__panel" data-view="library" hidden>
+    <div class="admin__heading">
+      <h1>Photos</h1>
+      <button class="btn btn--ghost" type="button" data-action="match">Match by file name</button>
+    </div>
+
+    <div class="admin__drop" data-drop>
+      <p><strong>Drop photos or a whole folder here</strong></p>
+      <p class="small muted">JPEG, PNG or WebP. Each photo is resized for the web and keeps its file name.</p>
+      <div class="btn-row">
+        <button class="btn btn--small" type="button" data-action="choose-files">Choose photos</button>
+        <button class="btn btn--ghost btn--small" type="button" data-action="choose-folder">Choose a folder</button>
+      </div>
+      <input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden data-file="photos" />
+      <input type="file" multiple hidden data-file="folder" />
+    </div>
+
+    <p class="admin__note measure">
+      Tip: name a photo after a piece of equipment's web address, such as{' '}
+      <code>1-5-tonne-mini-digger.jpg</code>, then <code>1-5-tonne-mini-digger-2.jpg</code> for the next one.{' '}
+      "Match by file name" will attach them in that order.
+    </p>
+
+    <div class="admin__tools">
+      <div class="field">
+        <label for="library-search">Search by name</label>
+        <input id="library-search" type="search" autocomplete="off" />
+      </div>
+      <div class="field">
+        <label for="library-filter">Show</label>
+        <select id="library-filter">
+          <option value="">All photos</option>
+          <option value="unused">Not used yet</option>
+          <option value="used">Used on equipment</option>
+        </select>
+      </div>
+      <p class="small muted" data-library-count></p>
+    </div>
+
+    <p class="muted" data-library-empty hidden>No photos here yet. Drop some into the box above.</p>
+    <ul class="admin__library" data-library></ul>
+  </section>
+
+  <!-- ======================================================= match -->
+  <section class="admin__panel" data-view="match" hidden>
+    <div class="admin__heading">
+      <button class="btn btn--ghost btn--small" type="button" data-action="back">Back to photos</button>
+    </div>
+    <h1>Match by file name</h1>
+    <p class="measure" data-match-summary></p>
+    <ul class="admin__list admin__matches" data-matches></ul>
+    <div class="btn-row">
+      <button class="btn" type="button" data-action="apply-match">Attach these photos</button>
+      <button class="btn btn--ghost" type="button" data-action="back">Cancel</button>
+    </div>
+  </section>
+
+  <template data-media-template>
+    <li class="admin__media">
+      <img alt="" loading="lazy" decoding="async" />
+      <label class="admin__media-label">
+        <span class="small muted">File name</span>
+        <input type="text" maxlength="200" data-media-name />
+      </label>
+      <label class="admin__media-label">
+        <span class="small muted">Description</span>
+        <input type="text" maxlength="220" placeholder="Describe the photo" data-media-alt />
+      </label>
+      <p class="small muted" data-media-used></p>
+      <span class="admin__mini">
+        <button type="button" data-media-action="copy">Copy name</button>
+        <button type="button" data-media-action="delete">Delete</button>
+      </span>
+    </li>
+  </template>
+</AdminShell>
+
+<script>
+  import '../../scripts/admin-photos.ts';
+</script>

@@ -469,3 +469,173 @@
 .admin__inline-label {
   font-weight: 650;
 }
+
+/* ---------- photos library ---------- */
+
+.admin__drop {
+  display: grid;
+  gap: 0.6rem;
+  justify-items: start;
+  padding: 1.5rem;
+  border: 2px dashed var(--ink);
+  border-radius: 8px;
+  background: #fff;
+}
+
+.admin__drop > * + * {
+  margin-top: 0;
+}
+
+.admin__drop[data-over='yes'] {
+  border-color: var(--accent);
+  background: var(--tint);
+}
+
+.admin__tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: start;
+  gap: 1rem 1.5rem;
+}
+
+.admin__tools .field {
+  flex: 1 1 14rem;
+  max-width: 22rem;
+}
+
+.admin__tools .field + .field {
+  margin-top: 0;
+}
+
+.admin__library {
+  list-style: none;
+  padding: 0;
+  margin-bottom: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(14rem, 1fr));
+  gap: 1rem;
+}
+
+.admin__media {
+  display: grid;
+  gap: 0.5rem;
+  align-content: start;
+  padding: 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+}
+
+.admin__media img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 4px;
+  background: var(--tint);
+}
+
+.admin__media-label {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.admin__media input {
+  width: 100%;
+  padding: 0.45rem 0.6rem;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  font: inherit;
+  font-size: var(--step--1);
+}
+
+.admin__media p {
+  margin: 0;
+}
+
+.admin__thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.admin__thumbs img {
+  width: 4rem;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 4px;
+}
+
+@media (min-width: 44rem) {
+  .admin__matches li {
+    grid-template-columns: 1fr auto 14rem;
+  }
+}
+
+/* ---------- choose from library ---------- */
+
+.admin__picker {
+  width: min(64rem, calc(100vw - 2rem));
+  max-height: calc(100vh - 3rem);
+  padding: 0;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+}
+
+.admin__picker::backdrop {
+  background: rgb(12 27 42 / 0.55);
+}
+
+.admin__picker-head,
+.admin__picker-foot,
+.admin__picker > .muted {
+  padding: 1rem 1.25rem;
+}
+
+.admin__picker-head {
+  display: grid;
+  gap: 0.75rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.admin__picker-foot {
+  position: sticky;
+  bottom: 0;
+  border-top: 1px solid var(--line);
+  background: #fff;
+}
+
+.admin__picker-grid {
+  list-style: none;
+  margin: 0;
+  padding: 1rem 1.25rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10rem, 1fr));
+  gap: 0.75rem;
+}
+
+.admin__picker-grid label {
+  display: grid;
+  gap: 0.35rem;
+  padding: 0.5rem;
+  border: 2px solid var(--line);
+  border-radius: 6px;
+  cursor: pointer;
+  word-break: break-word;
+}
+
+.admin__picker-grid label:has(input:checked) {
+  border-color: var(--accent);
+  background: var(--tint);
+}
+
+.admin__picker-grid img {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 4px;
+}
+
+.admin__tools [data-library-count] {
+  align-self: end;
+  margin: 0 0 0.9rem;
+}

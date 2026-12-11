@@ -9,13 +9,14 @@ import '../styles/admin.css';
 
 interface Props {
   title: string;
-  current: 'equipment' | 'blog';
+  current: 'equipment' | 'photos' | 'blog';
 }
 
 const { title, current } = Astro.props;
 
 const sections = [
   { id: 'equipment', href: '/admin', label: 'Equipment' },
+  { id: 'photos', href: '/admin/photos', label: 'Photos' },
   { id: 'blog', href: '/admin/blog', label: 'Blog' },
 ];
 ---

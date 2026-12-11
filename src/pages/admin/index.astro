@@ -226,6 +226,7 @@ const host = new URL(site.url).host;
           <input type="file" accept="image/jpeg,image/png,image/webp" multiple data-file="photos" hidden />
           <div class="btn-row">
             <button class="btn btn--ghost btn--small" type="button" data-action="add-photos">Add photos</button>
+            <button class="btn btn--ghost btn--small" type="button" data-action="choose-library">Choose from library</button>
           </div>
         </fieldset>
       </div>
@@ -311,6 +312,25 @@ const host = new URL(site.url).host;
       </span>
     </li>
   </template>
+
+  <dialog class="admin__picker" data-picker aria-labelledby="picker-title">
+    <div class="admin__picker-head">
+      <h2 id="picker-title">Choose from the photo library</h2>
+      <div class="field">
+        <label for="picker-search">Search by name</label>
+        <input id="picker-search" type="search" autocomplete="off" />
+      </div>
+    </div>
+    <p class="muted" data-picker-empty hidden>
+      No photos to choose. Add them on the <a href="/admin/photos">Photos</a> page, or with "Add photos".
+    </p>
+    <ul class="admin__picker-grid" data-picker-grid></ul>
+    <div class="admin__picker-foot btn-row">
+      <button class="btn" type="button" data-action="picker-add">Add selected</button>
+      <button class="btn btn--ghost" type="button" data-action="picker-cancel">Cancel</button>
+      <span class="small muted" data-picker-count></span>
+    </div>
+  </dialog>
 
   <template data-photo-template>
     <li class="admin__photo">

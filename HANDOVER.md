@@ -23,8 +23,15 @@ Written 10 December 2026, updated 11 December 2026.
     home-page feature, position, draft or published, Google settings). Every
     box has the same limit as the database, and refusals are explained in
     plain words.
-  - /admin/blog: the blog editor ported from First Place EMS, unchanged apart
-    from moving here.
+  - /admin/blog: the blog editor ported from First Place EMS, now with tables
+    (paste one from a document, or use the Table button).
+  - /admin/photos: the shared Photos library. Drop in photos or a whole
+    folder; each keeps its file name. Rename and describe them, see which
+    equipment uses each one, and delete unused ones. "Match by file name"
+    attaches photos named after an item's web address (`slug.jpg`,
+    `slug-2.jpg` ...) and saves those items as drafts. In the equipment
+    editor, "Choose from library" adds photos already uploaded, and "Add
+    photos" files new ones in the library too.
 - SEO layer: titles and descriptions, canonical URLs, LocalBusiness,
   breadcrumb, Service and BlogPosting structured data, `sitemap.xml`,
   `rss.xml`, `robots.txt`, and a launch switch that keeps everything out of
