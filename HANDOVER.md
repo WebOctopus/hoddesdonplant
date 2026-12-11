@@ -98,6 +98,14 @@ Written 10 December 2026, updated 11 December 2026 (spreadsheet import and bulk 
   a summary left out, a single request that changes only the status, ticks
   hidden by a filter dropped, and categories published and put back to draft.
 
+- First Netlify deploy (11 December): every page rendered on demand failed
+  with a 500, because Netlify's function runtime refused to load
+  `sanitize-html`'s ES-module-only dependencies (ERR_REQUIRE_ESM). The build
+  now bundles them (see `bundleSanitizer` in `astro.config.mjs`). The built
+  function was run locally with the same restriction, and the home page,
+  catalogue, blog, a town page and the sitemap all returned 200. `npm run dev`
+  is unaffected.
+
 Not checked, because it needs a deployed site or a database:
 
 - Real email delivery. No email has actually been sent through Resend: there
