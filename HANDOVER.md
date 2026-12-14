@@ -13,11 +13,20 @@ Written 10 December 2026, updated 11 December 2026 (spreadsheet import and bulk 
 - Hire catalogue data layer reading from Supabase, with example data as a
   fallback so the templates can be styled now.
 - Enquiry form and a "request to book" form on every equipment page. Both post
-  to `/api/enquiry`, which emails them through Resend (email only, no CRM,
-  nothing stored), then sends the customer a branded confirmation that
-  repeats nothing they typed (see README, "Enquiry emails").
+  to `/api/enquiry`, which saves them for the Enquiries section (table applied
+  as SG-20261214-01; needs `SUPABASE_SECRET_KEY` in Netlify), emails them
+  through Resend with a link to the saved enquiry, then sends the customer a
+  branded confirmation that repeats nothing they typed (see README,
+  "Enquiries: saved, emailed and confirmed").
+- Enquiries section at /admin/enquiries: every enquiry and booking request,
+  newest first, with the number of new ones in the menu; filter by status,
+  search, Booking requests and General enquiries in the menu; each one shows
+  call and email buttons, the details, the page it came from and a link to the
+  equipment, with a status (new, contacted, booked, closed) and the team's own
+  notes. An enquiry whose email failed is flagged.
 - Private editor, one sign-in for every part, with a menu down the left
-  (Hire catalogue: Equipment, Categories, Import and export; Photos: Photo
+  (Enquiries: All enquiries, Booking requests, General enquiries; Hire
+  catalogue: Equipment, Categories, Import and export; Photos: Photo
   library, Match by file name; Blog: Articles, Write an article). Each item
   has its own address, so reload and Back work; on phones the menu is behind
   a Menu button. List rows show the name and its details on one line.
@@ -162,11 +171,16 @@ Applied:
 | SG-20261211-02 | `20261211102445_blog_public_site` | Blog: `blog_categories`, `blog_posts`, the `blog-images` bucket and the shared `private.set_updated_at()` trigger. The First Place EMS blog SQL without its `private` schema lines. Tested after applying as a visitor, a signed-in non-editor and an editor. |
 | SG-20261211-03 | `20261211104404_hire_catalogue` | Hire catalogue: `hire_categories`, `hire_products` and the `hire-images` bucket. Visitors see a product only while both it and its category are published, so putting a category back to draft hides everything in it. Tested after applying as a visitor, a signed-in non-editor and an editor. |
 | SG-20261211-05 | `20261211133838_photo_library` | Photos library: `hire_media` lists every equipment photo by its original file name (unique, ignoring capitals) so editors share one library and spreadsheet imports can refer to photos by name. Any editor may now delete any equipment photo, not only their own. Tested after applying as a visitor, a signed-in non-editor and an editor. |
+| SG-20261214-01 | `20261214140123_enquiries` | Enquiries: `public.enquiries` for the Enquiries section. Only the server (service_role, through the form handler with `SUPABASE_SECRET_KEY`) adds rows; editors read, set the status and notes, and delete; visitors and other signed-in users get nothing. Rows older than 12 months are deleted when a new one arrives. Dry run passed on 14 December with TEST rows as a visitor, test-a, an editor and the server, then applied the same day; checked afterwards as a visitor, test-a and an editor. Security advisor: nothing new. |
 
 Their dry runs and rollbacks are in `supabase/dryruns/` and `supabase/rollbacks/`.
 The rollbacks have not been tested.
 
 Nothing is waiting in `supabase/drafts/`.
+
+Saving enquiries also needs `SUPABASE_SECRET_KEY` in Netlify (a Supabase secret
+key, created by Jamie; see README). Until it is set, enquiries are emailed but
+not saved, and the Enquiries page says saving is not switched on.
 
 Test logins: `test-a@example.invalid` (a0df46d0-a4cb-404a-9207-4e25a734d767,
 not an editor) and `test-b@example.invalid` (0e8ee288-d1f9-4a3b-9ade-0dfe35a27310,

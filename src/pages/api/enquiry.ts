@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { RESEND_API_KEY, ENQUIRY_TO_EMAIL, ENQUIRY_FROM_EMAIL } from 'astro:env/server';
+import { RESEND_API_KEY, ENQUIRY_TO_EMAIL, ENQUIRY_FROM_EMAIL, SUPABASE_SECRET_KEY } from 'astro:env/server';
 import { site } from '../../config/site';
 import { getProduct, makeAndModel } from '../../lib/catalogue';
 import {
@@ -11,31 +11,36 @@ import {
   withoutAddresses,
   type Submission,
 } from '../../lib/enquiries';
+import { enquiryRow, pagePath, recordEmailSent, saveEnquiry, type StoreSettings } from '../../lib/enquiry-store';
 
-// Receives the enquiry form and the "request to book" form, emails them to the
-// business through Resend, then emails the customer to say they were received.
-// Nothing is stored: no database and no CRM.
+// Receives the enquiry form and the "request to book" form. For each one it:
+//   1. saves it for the Enquiries section of the editor (when SUPABASE_SECRET_KEY
+//      is set and the table exists; see src/lib/enquiry-store.ts),
+//   2. emails it to the business through Resend, with a link to it in the editor,
+//   3. emails the customer to say it was received.
 //
 // The forms post here as ordinary HTML forms, so they work without JavaScript.
 // The visitor is then redirected:
-//   sent            -> /thanks
-//   anything wrong  -> /enquiry-not-sent  (asks them to call instead)
-// Only the email to the business decides which: if the customer's confirmation
-// fails, the business still has the enquiry, so the visitor still sees /thanks.
+//   sent or saved   -> /thanks
+//   neither         -> /enquiry-not-sent  (asks them to call instead)
+// The business has the enquiry if either the email went out or it was saved, so
+// either is enough to thank the visitor and send their confirmation.
 //
 // Netlify stops a request after 10 seconds, so each step has a time limit:
-// catalogue check 1.5s, email to the business 5s, confirmation 2.5s.
+// catalogue check 1s, saving 2s, email to the business 4s, then recording whether
+// that email went out and the confirmation together, 2.5s at most.
 export const prerender = false;
 
 const redirect = (path: string) => new Response(null, { status: 303, headers: { Location: path, 'Cache-Control': 'no-store' } });
 
-/** The equipment name as the catalogue has it, or null if it cannot be confirmed in time. */
-async function checkedEquipmentName(s: Submission): Promise<string | null> {
+/** The equipment as the catalogue has it, or null if it cannot be confirmed in time. */
+async function checkedEquipment(s: Submission): Promise<{ id: string; name: string } | null> {
   if (s.kind !== 'booking' || !s.equipmentCategory || !s.equipmentSlug) return null;
-  const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), 1500));
+  const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), 1000));
   try {
     const product = await Promise.race([getProduct(s.equipmentCategory, s.equipmentSlug), timeout]);
-    return product ? [product.title, makeAndModel(product)].filter(Boolean).join(' - ') : null;
+    if (!product) return null;
+    return { id: product.id, name: [product.title, makeAndModel(product)].filter(Boolean).join(' - ') };
   } catch {
     return null;
   }
@@ -64,45 +69,83 @@ export const POST: APIRoute = async ({ request }) => {
     .split(',')
     .map((address) => address.trim())
     .filter(Boolean);
+  const canEmail = Boolean(RESEND_API_KEY && ENQUIRY_FROM_EMAIL && to.length > 0);
+  const supabaseUrl = import.meta.env.PUBLIC_SUPABASE_URL;
+  const store: StoreSettings | null =
+    supabaseUrl && SUPABASE_SECRET_KEY ? { url: supabaseUrl, secretKey: SUPABASE_SECRET_KEY } : null;
 
-  if (!RESEND_API_KEY || !ENQUIRY_FROM_EMAIL || to.length === 0) {
-    console.error('Enquiry not sent: RESEND_API_KEY, ENQUIRY_TO_EMAIL and ENQUIRY_FROM_EMAIL must all be set.');
-    return redirect('/enquiry-not-sent');
+  if (!canEmail) {
+    console.error('Enquiry emails are off: RESEND_API_KEY, ENQUIRY_TO_EMAIL and ENQUIRY_FROM_EMAIL must all be set.');
   }
+  if (!canEmail && !store) return redirect('/enquiry-not-sent');
 
   const { submission } = parsed;
   // The address the site is running on, for the logo and links in the emails.
   const origin = new URL(request.url).origin;
 
   // Use the catalogue's name for the equipment when it can be confirmed.
-  const checkedEquipment = await checkedEquipmentName(submission);
-  if (checkedEquipment) submission.equipment = checkedEquipment;
+  const equipment = await checkedEquipment(submission);
+  if (equipment) submission.equipment = equipment.name;
 
-  // 1. The enquiry to the business. Replies go to the customer.
-  const result = await sendWithResend(
-    { apiKey: RESEND_API_KEY, to, from: ENQUIRY_FROM_EMAIL, replyTo: submission.email, timeoutMs: 5000 },
-    buildEmail(submission, origin),
-  );
-
-  if (!result.ok) {
-    console.error(`Enquiry not sent: Resend returned ${result.status}. ${withoutAddresses(result.detail)}`);
-    return redirect('/enquiry-not-sent');
+  // 1. Save it for the editor.
+  let savedId: string | null = null;
+  if (store) {
+    const saved = await saveEnquiry(
+      store,
+      enquiryRow(submission, equipment?.id ?? null, pagePath(request.headers.get('referer'), origin)),
+    );
+    if (saved.ok) {
+      savedId = saved.id;
+      console.info(`Enquiry saved for the editor, id ${saved.id}.`);
+    } else {
+      console.error(`Enquiry not saved for the editor: ${withoutAddresses(saved.detail)}`);
+    }
   }
-  // The Resend ID finds the email in Resend's logs. No personal details are logged.
-  console.info(`Enquiry sent through Resend, id ${result.id ?? 'not returned'}.`);
 
-  // 2. The confirmation to the customer, from the business's name. Replies go to the business.
+  // 2. The enquiry to the business. Replies go to the customer.
+  let emailed = false;
+  if (canEmail) {
+    const result = await sendWithResend(
+      { apiKey: RESEND_API_KEY!, to, from: ENQUIRY_FROM_EMAIL!, replyTo: submission.email, timeoutMs: 4000 },
+      buildEmail(submission, origin, savedId ? `${origin}/admin/enquiries#id=${savedId}` : null),
+    );
+    if (result.ok) {
+      emailed = true;
+      // The Resend ID finds the email in Resend's logs. No personal details are logged.
+      console.info(`Enquiry sent through Resend, id ${result.id ?? 'not returned'}.`);
+    } else {
+      console.error(`Enquiry not sent: Resend returned ${result.status}. ${withoutAddresses(result.detail)}`);
+    }
+  }
+
+  if (!emailed && !savedId) return redirect('/enquiry-not-sent');
+
+  // 3. Record whether the email went out, and confirm to the customer, side by side.
+  await Promise.all([
+    store && savedId ? recordEmailSent(store, savedId, emailed) : Promise.resolve(),
+    canEmail ? confirmToCustomer(submission, origin, equipment?.name ?? null, to[0]) : Promise.resolve(),
+  ]);
+
+  return redirect('/thanks');
+};
+
+/** The confirmation to the customer, from the business's name. Replies go to the business. */
+async function confirmToCustomer(
+  submission: Submission,
+  origin: string,
+  checkedName: string | null,
+  businessAddress: string,
+): Promise<void> {
   const confirmation = await sendWithResend(
     {
-      apiKey: RESEND_API_KEY,
+      apiKey: RESEND_API_KEY!,
       to: [submission.email],
-      from: `${site.name} <${addressOf(ENQUIRY_FROM_EMAIL)}>`,
-      replyTo: to[0],
+      from: `${site.name} <${addressOf(ENQUIRY_FROM_EMAIL!)}>`,
+      replyTo: businessAddress,
       timeoutMs: 2500,
     },
-    buildConfirmation(submission, origin, checkedEquipment),
+    buildConfirmation(submission, origin, checkedName),
   );
-
   if (confirmation.ok) {
     console.info(`Confirmation sent to the customer through Resend, id ${confirmation.id ?? 'not returned'}.`);
   } else {
@@ -110,9 +153,7 @@ export const POST: APIRoute = async ({ request }) => {
       `Confirmation to the customer not sent: Resend returned ${confirmation.status}. ${withoutAddresses(confirmation.detail)}`,
     );
   }
-
-  return redirect('/thanks');
-};
+}
 
 // Someone opening the address directly gets sent to the contact page.
 export const GET: APIRoute = () => redirect('/contact');

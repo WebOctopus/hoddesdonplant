@@ -149,8 +149,11 @@ function telHref(phone: string): string | null {
   return cleaned.replace(/\D/g, '').length >= 7 ? `tel:${cleaned}` : null;
 }
 
-/** The email to the business, with everything the customer typed. */
-export function buildEmail(s: Submission, origin: string): EmailContent {
+/**
+ * The email to the business, with everything the customer typed. editorUrl,
+ * when the enquiry was saved, links straight to it in the editor.
+ */
+export function buildEmail(s: Submission, origin: string, editorUrl: string | null = null): EmailContent {
   const rows: [string, string][] =
     s.kind === 'booking'
       ? [
@@ -189,9 +192,18 @@ export function buildEmail(s: Submission, origin: string): EmailContent {
     note,
     paragraphsAfter: [footer],
     button: tel ? { label: 'Call the customer', href: tel } : undefined,
+    link: editorUrl ? { label: 'Open it in the editor to track it', href: editorUrl } : undefined,
     smallPrint,
   });
-  const text = renderText({ origin, heading, rows, note, paragraphsAfter: [footer], smallPrint });
+  const text = renderText({
+    origin,
+    heading,
+    rows,
+    note,
+    paragraphsAfter: [footer],
+    link: editorUrl ? { label: 'Open it in the editor', href: editorUrl } : undefined,
+    smallPrint,
+  });
 
   return { subject: subject.slice(0, 200), text, html };
 }

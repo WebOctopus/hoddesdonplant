@@ -1,0 +1,104 @@
+---
+// Enquiries and booking requests sent through the website's forms, saved by
+// src/pages/api/enquiry.ts. Editors track each one (new, contacted, booked,
+// closed) and keep notes. Data: public.enquiries (SG-20261214-01).
+import AdminShell from '../../components/AdminShell.astro';
+---
+
+<AdminShell title="Enquiries" current="enquiries">
+  <!-- ======================================================= inbox -->
+  <section class="admin__panel" data-view="inbox" hidden>
+    <div class="admin__heading">
+      <h1 data-inbox-title>All enquiries</h1>
+    </div>
+
+    <div class="admin__tools">
+      <div class="field">
+        <label for="enquiry-filter">Show</label>
+        <select id="enquiry-filter">
+          <option value="open">Open: new and contacted</option>
+          <option value="new">New only</option>
+          <option value="contacted">Contacted</option>
+          <option value="booked">Booked</option>
+          <option value="closed">Closed</option>
+          <option value="all">All</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="enquiry-search">Search</label>
+        <input id="enquiry-search" type="search" autocomplete="off" placeholder="Name, phone, email or equipment" />
+      </div>
+    </div>
+
+    <p class="small muted" data-inbox-count aria-live="polite"></p>
+    <p class="muted" data-inbox-empty hidden></p>
+    <ul class="admin__list admin__list--enquiries" data-inbox></ul>
+    <p class="admin__note measure">
+      Every enquiry and booking request sent through the website is kept here for 12 months, then removed
+      automatically, as the privacy notice says. Each one is also emailed to you when it arrives.
+    </p>
+  </section>
+
+  <!-- ===================================================== enquiry -->
+  <section class="admin__panel" data-view="enquiry" hidden>
+    <div class="admin__heading">
+      <button class="btn btn--ghost btn--small" type="button" data-action="back">Back to enquiries</button>
+      <p class="small muted" data-enquiry-received></p>
+    </div>
+
+    <div class="admin__editor">
+      <div class="admin__main stack">
+        <h1 data-enquiry-title tabindex="-1"></h1>
+        <p class="admin__note" data-enquiry-email-failed hidden>
+          The email about this one did not go out, so this is the only copy. Contact the customer from here.
+        </p>
+        <div class="btn-row">
+          <a class="btn" data-enquiry-call>Call</a>
+          <a class="btn btn--ghost" data-enquiry-email>Email</a>
+        </div>
+        <dl class="admin__details" data-enquiry-details></dl>
+        <div class="stack" data-enquiry-message-wrap>
+          <h2 class="admin__message-label" data-enquiry-message-label>Message</h2>
+          <p class="admin__message" data-enquiry-message></p>
+        </div>
+      </div>
+
+      <aside class="admin__side stack">
+        <form data-form="enquiry" class="stack" novalidate>
+          <div class="field">
+            <label for="enquiry-status">Status</label>
+            <select id="enquiry-status" name="status">
+              <option value="new">New</option>
+              <option value="contacted">Contacted</option>
+              <option value="booked">Booked</option>
+              <option value="closed">Closed</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="enquiry-notes">
+              Notes{' '}
+              <span class="hint">Only the team sees these. For example "Called, quoted £85 a day".</span>
+            </label>
+            <textarea id="enquiry-notes" name="notes" maxlength="4000" rows="7"></textarea>
+          </div>
+          <div class="btn-row">
+            <button class="btn" type="submit">Save</button>
+          </div>
+        </form>
+        <dl class="admin__status-help small muted">
+          <dt>New</dt><dd>Not dealt with yet.</dd>
+          <dt>Contacted</dt><dd>You have called or emailed back.</dd>
+          <dt>Booked</dt><dd>It became a hire.</dd>
+          <dt>Closed</dt><dd>Finished without a hire.</dd>
+        </dl>
+        <div class="admin__danger">
+          <button class="btn btn--ghost btn--small" type="button" data-action="enquiry-delete">Delete enquiry</button>
+        </div>
+      </aside>
+    </div>
+  </section>
+</AdminShell>
+
+<script>
+  import '../../scripts/admin-enquiries.ts';
+</script>

@@ -267,6 +267,13 @@ function start(admin: Admin): void {
   }
 
   route = async (hash: string): Promise<void> => {
+    // /admin#product=<id> opens that equipment, for example from an enquiry.
+    const product = hash.match(/^#product=([0-9a-f-]{36})$/i);
+    if (product) {
+      await loadList('list');
+      await openProduct(product[1]);
+      return;
+    }
     if (hash === '#import-export') {
       plan = null;
       admin.show('sheets');

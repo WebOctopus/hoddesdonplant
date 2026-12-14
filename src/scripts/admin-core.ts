@@ -33,6 +33,8 @@ export interface Admin {
   /** Like uploadImage, but also returns where the file sits in the bucket. */
   uploadImageWithPath(bucket: string, file: File): Promise<{ path: string; url: string }>;
   dirty: { value: boolean };
+  /** Updates the numbers in the menu, such as new enquiries. */
+  refreshCounts(): Promise<void>;
 }
 
 /** A fixed value, or one worked out when the view is shown. */
@@ -280,6 +282,23 @@ export function startAdmin(options: Options): Admin | null {
     return { path, url: supabase.storage.from(bucket).getPublicUrl(path).data.publicUrl };
   }
 
+  // ---------- numbers in the menu ----------
+  // New enquiries, shown beside "All enquiries" on every editor page. A failure
+  // (for example before the enquiries table exists) just hides the number.
+
+  async function refreshCounts(): Promise<void> {
+    const badge = scope!.querySelector<HTMLElement>('[data-count="new-enquiries"]');
+    if (!badge) return;
+    try {
+      const { data, error } = await supabase.from('enquiries').select('id').eq('status', 'new').limit(100);
+      const n = error ? 0 : (data ?? []).length;
+      badge.querySelector('[data-count-number]')!.textContent = n >= 100 ? '99+' : String(n);
+      badge.hidden = n === 0;
+    } catch {
+      badge.hidden = true;
+    }
+  }
+
   const admin: Admin = {
     scope,
     supabase,
@@ -292,6 +311,7 @@ export function startAdmin(options: Options): Admin | null {
     uploadImage,
     uploadImageWithPath,
     dirty,
+    refreshCounts,
   };
 
   // ---------- signing in ----------
@@ -323,6 +343,7 @@ export function startAdmin(options: Options): Admin | null {
       return;
     }
     if (!options.editorViews.includes(scope!.dataset.current ?? '')) {
+      void refreshCounts();
       await run(() => options.route(admin, window.location.hash));
     }
   }

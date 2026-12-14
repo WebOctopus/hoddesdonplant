@@ -69,7 +69,7 @@ export default defineConfig({
 
   integrations: [bundleSanitizer()],
 
-  // Server-only settings for sending enquiry emails through Resend. They are
+  // Server-only settings for enquiry emails (Resend) and saving enquiries. They are
   // read at request time by src/pages/api/enquiry.ts and never reach the browser.
   // All three are optional so the site still builds and runs without them: the
   // forms then send visitors to a "please call us" page instead of failing silently.
@@ -78,6 +78,10 @@ export default defineConfig({
       RESEND_API_KEY: envField.string({ context: 'server', access: 'secret', optional: true }),
       ENQUIRY_TO_EMAIL: envField.string({ context: 'server', access: 'secret', optional: true }),
       ENQUIRY_FROM_EMAIL: envField.string({ context: 'server', access: 'secret', optional: true }),
+      // A Supabase secret key, used only by the form handler to save each enquiry
+      // for the Enquiries section of the editor. Optional: without it, or before the
+      // enquiries table exists, enquiries are emailed but not saved.
+      SUPABASE_SECRET_KEY: envField.string({ context: 'server', access: 'secret', optional: true }),
     },
   },
 });

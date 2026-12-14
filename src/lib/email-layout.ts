@@ -40,6 +40,8 @@ export interface EmailLayout {
   note?: { label: string; text: string };
   paragraphsAfter?: string[];
   button?: { label: string; href: string };
+  /** A plain link under the button, such as "Open it in the editor". */
+  link?: { label: string; href: string };
   signOff?: string[];
   /** Small grey text under the email. */
   smallPrint: string;
@@ -81,6 +83,11 @@ export function renderEmail(layout: EmailLayout): string {
       `</td></tr></table>`
     : '';
 
+  const link = layout.link
+    ? `<p style="margin: 0 0 24px; font-family: ${FONT}; font-size: 15px; line-height: 1.6;">` +
+      `<a href="${escapeHtml(layout.link.href)}" style="color: ${COLOUR.brand}; font-weight: bold;">${escapeHtml(layout.link.label)}</a></p>`
+    : '';
+
   const signOff = layout.signOff?.length
     ? `<p style="margin: 0; font-family: ${FONT}; font-size: 16px; line-height: 1.6; color: ${COLOUR.ink};">${layout.signOff.map(escapeHtml).join('<br>')}</p>`
     : '';
@@ -117,6 +124,7 @@ ${rows}
 ${note}
 ${(layout.paragraphsAfter ?? []).map((p) => para(p)).join('\n')}
 ${button}
+${link}
 ${signOff}
 </td></tr>
 <tr><td class="pad" bgcolor="${COLOUR.dark}" style="background: ${COLOUR.dark}; padding: 24px 32px; font-family: ${FONT}; font-size: 13px; line-height: 1.7; color: ${COLOUR.footerText};">
@@ -138,7 +146,9 @@ ${escapeHtml(fullAddress())}<br>
 }
 
 /** The plain-text version that goes alongside the HTML. */
-export function renderText(layout: Omit<EmailLayout, 'origin' | 'preheader' | 'button'> & { origin: string; extraLines?: string[] }): string {
+export function renderText(
+  layout: Omit<EmailLayout, 'origin' | 'preheader' | 'button'> & { origin: string; extraLines?: string[] },
+): string {
   const host = new URL(layout.origin).host;
   return [
     layout.heading,
@@ -148,6 +158,7 @@ export function renderText(layout: Omit<EmailLayout, 'origin' | 'preheader' | 'b
     ...(layout.rows?.length ? [...layout.rows.map(([label, value]) => `${label}: ${value}`), ''] : []),
     ...(layout.note ? [`${layout.note.label}:`, layout.note.text, ''] : []),
     ...(layout.paragraphsAfter ?? []).flatMap((p) => [p, '']),
+    ...(layout.link ? [`${layout.link.label}: ${layout.link.href}`, ''] : []),
     ...(layout.extraLines ?? []),
     ...(layout.signOff?.length ? [...layout.signOff, ''] : []),
     '--',

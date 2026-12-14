@@ -19,7 +19,24 @@ interface Props {
 
 const { title, current } = Astro.props;
 
-const groups = [
+interface MenuItem {
+  id: string;
+  href: string;
+  label: string;
+  /** Shows a number beside the item, filled in by admin-core.ts (refreshCounts). */
+  count?: string;
+}
+
+const groups: { id: string; label: string; items: MenuItem[] }[] = [
+  {
+    id: 'enquiries',
+    label: 'Enquiries',
+    items: [
+      { id: 'enquiries', href: '/admin/enquiries', label: 'All enquiries', count: 'new-enquiries' },
+      { id: 'bookings', href: '/admin/enquiries#bookings', label: 'Booking requests' },
+      { id: 'general', href: '/admin/enquiries#general', label: 'General enquiries' },
+    ],
+  },
   {
     id: 'catalogue',
     label: 'Hire catalogue',
@@ -85,7 +102,13 @@ const groups = [
                   {group.items.map((item) => (
                     <li>
                       <a href={item.href} data-nav={item.id} aria-current={item.id === current ? 'page' : undefined}>
-                        {item.label}
+                        <span>{item.label}</span>
+                        {item.count && (
+                          <span class="admin__count" data-count={item.count} hidden>
+                            <span data-count-number />
+                            <span class="visually-hidden"> new</span>
+                          </span>
+                        )}
                       </a>
                     </li>
                   ))}

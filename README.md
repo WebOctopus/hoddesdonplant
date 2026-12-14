@@ -46,7 +46,8 @@ the tokens, so it should not need touching for a rebrand.
 | Example equipment | `src/data/seed.ts` | Only used while Supabase is not connected |
 | Enquiry form | `src/components/EnquiryForm.astro` | Posts to `/api/enquiry` |
 | Booking request form | `src/components/BookingForm.astro` | Posts to `/api/enquiry`. A request, not a live booking |
-| Form handler | `src/pages/api/enquiry.ts`, `src/lib/enquiries.ts` | Checks the submission and emails it through Resend. Nothing is stored |
+| Form handler | `src/pages/api/enquiry.ts`, `src/lib/enquiries.ts`, `src/lib/enquiry-store.ts` | Checks the submission, saves it for the Enquiries section, emails it through Resend and confirms to the customer |
+| Enquiries section | `src/pages/admin/enquiries.astro`, `src/scripts/admin-enquiries.ts` | Private, at /admin/enquiries. Every enquiry and booking request, with a status and notes |
 | Blog pages | `src/pages/blog/` | Rendered on demand from Supabase |
 | Equipment editor | `src/pages/admin/index.astro`, `src/scripts/admin-equipment.ts`, `src/scripts/admin-catalogue.ts` | Private, at /admin. Categories and equipment |
 | Spreadsheet import and export | `src/scripts/admin-sheets.ts` | "Import and export" in the editor's menu (/admin#import-export). CSV files; every imported change is saved as a draft |
@@ -68,9 +69,14 @@ Every editor page has the same menu down the left, in three groups:
 
 | Group | Item | Address |
 | --- | --- | --- |
+| Enquiries | All enquiries (with the number of new ones) | `/admin/enquiries` |
+| | Booking requests | `/admin/enquiries#bookings` |
+| | General enquiries | `/admin/enquiries#general` |
+| | (one enquiry, linked from its email) | `/admin/enquiries#id=<id>` |
 | Hire catalogue | Equipment | `/admin` |
 | | Categories | `/admin#categories` |
 | | Import and export | `/admin#import-export` |
+| | (one piece of equipment, linked from an enquiry) | `/admin#product=<id>` |
 | Photos | Photo library | `/admin/photos` |
 | | Match by file name | `/admin/photos#match` |
 | Blog | Articles | `/admin/blog` |
@@ -88,11 +94,27 @@ a Menu button.
 To add a menu item: add it to `groups` in `AdminShell.astro`, then handle its
 address in that page's `route` and map its view in `nav`.
 
-## Enquiry emails (Resend)
+## Enquiries: saved, emailed and confirmed
 
 Both forms post to `/api/enquiry`, a Netlify function that checks the
-submission and sends it as an email through Resend. The visitor's address is
-set as the reply-to, so the client just hits reply. Nothing is saved anywhere.
+submission, then:
+
+1. **Saves it** in `public.enquiries` (SG-20261214-01), so it appears in the
+   Enquiries section of the editor. This uses `SUPABASE_SECRET_KEY`, a Supabase
+   secret key that only this server code has; nothing in the browser can add an
+   enquiry. Saving is best effort: without the key, or before the table exists,
+   the rest still happens and the editor page says saving is not switched on.
+2. **Emails it to the business** through Resend. The visitor's address is set
+   as the reply-to, so the client just hits reply. When it was saved, the email
+   also links straight to it in the editor.
+3. **Records whether that email went out**, so the editor flags any enquiry
+   whose email failed (then the editor holds the only copy).
+
+The visitor is thanked if it was saved or emailed; only if both fail are they
+sent to `/enquiry-not-sent`, which asks them to call. Saved enquiries older than
+12 months are deleted automatically each time a new one arrives, as the
+privacy notice says. Editors can change only the status (new, contacted,
+booked, closed) and their own notes, never what the customer sent.
 
 It then sends the customer a short branded confirmation ("Thanks for getting
 in touch" or "Thanks for your booking request"), from the business's name and
@@ -110,19 +132,22 @@ brand blue, an orange stripe, and the address and phone in the footer. The
 logo is loaded from the site itself, so it shows the netlify.app address until
 the domain moves.
 
-Three environment variables, in Netlify and in `.env` for local testing:
+Four environment variables, in Netlify and in `.env` for local testing:
 
 | Variable | What it is |
 | --- | --- |
 | `RESEND_API_KEY` | Secret. A Resend API key with sending access. Never prefix it with `PUBLIC_` and never commit it |
 | `ENQUIRY_TO_EMAIL` | Where enquiries are delivered. Several addresses can be separated with commas |
 | `ENQUIRY_FROM_EMAIL` | The sender, on a domain verified in Resend, for example `Hoddesdon Plant Hire website <enquiries@hoddesdonplant.co.uk>` |
+| `SUPABASE_SECRET_KEY` | Secret. A Supabase secret key (Project Settings, API Keys, "Create new secret key", named for example `netlify-enquiries`). Used only to save enquiries. It can read and write every table, so keep it only in Netlify, mark it secret, never prefix it with `PUBLIC_`, and revoke it in Supabase if it is ever exposed |
 
-If any of the three is missing, or Resend refuses the email, the visitor is
-sent to `/enquiry-not-sent`, which asks them to call instead, and the reason is
-written to the Netlify function log. Spam protection is a hidden honeypot field
+If the Resend settings are missing, or Resend refuses the email, and the
+enquiry could not be saved either, the visitor is sent to `/enquiry-not-sent`,
+which asks them to call instead, and the reason is written to the Netlify
+function log. Spam protection is a hidden honeypot field
 (`leave-blank`) and length limits. There is no CAPTCHA. The function log also
-records every outcome: "Enquiry sent through Resend, id …" for a sent email,
+records every outcome: "Enquiry saved for the editor, id …" (or why not),
+"Enquiry sent through Resend, id …" for a sent email,
 "Confirmation sent to the customer through Resend, id …" (or why it was not),
 and "Enquiry dropped as spam" when the hidden field was filled. Email addresses
 are removed from any error text before it is logged. The honeypot's name
