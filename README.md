@@ -68,6 +68,22 @@ Both forms post to `/api/enquiry`, a Netlify function that checks the
 submission and sends it as an email through Resend. The visitor's address is
 set as the reply-to, so the client just hits reply. Nothing is saved anywhere.
 
+It then sends the customer a short branded confirmation ("Thanks for getting
+in touch" or "Thanks for your booking request"), from the business's name and
+the address in `ENQUIRY_FROM_EMAIL`, with replies going to the first address in
+`ENQUIRY_TO_EMAIL`. Anyone can type any address into the form, so the
+confirmation never repeats what was typed: it uses only a first name made of
+plain letters (otherwise "Hello"), the start date, a hire length from the
+form's own list, and the equipment name read back from the catalogue using the
+page's category and slug. Keep it that way, or the form can be used to send
+strangers a message of someone else's choosing. If the confirmation fails the
+visitor still sees the thanks page, because the business has the enquiry.
+
+Both emails use the layout in `src/lib/email-layout.ts`: the white logo on
+brand blue, an orange stripe, and the address and phone in the footer. The
+logo is loaded from the site itself, so it shows the netlify.app address until
+the domain moves.
+
 Three environment variables, in Netlify and in `.env` for local testing:
 
 | Variable | What it is |
@@ -80,8 +96,10 @@ If any of the three is missing, or Resend refuses the email, the visitor is
 sent to `/enquiry-not-sent`, which asks them to call instead, and the reason is
 written to the Netlify function log. Spam protection is a hidden honeypot field
 (`leave-blank`) and length limits. There is no CAPTCHA. The function log also
-records every outcome: "Enquiry sent through Resend, id …" for a sent email, and
-"Enquiry dropped as spam" when the hidden field was filled. The honeypot's name
+records every outcome: "Enquiry sent through Resend, id …" for a sent email,
+"Confirmation sent to the customer through Resend, id …" (or why it was not),
+and "Enquiry dropped as spam" when the hidden field was filled. Email addresses
+are removed from any error text before it is logged. The honeypot's name
 must not look like anything a browser autofills (company, website, address and
 so on): an earlier name, `company-website`, could be filled in by Chrome's
 autofill, which silently dropped a real enquiry.

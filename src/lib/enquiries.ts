@@ -1,7 +1,21 @@
 // Reads, checks and formats the two website forms, and sends them by email
 // through Resend. Used only by src/pages/api/enquiry.ts, on the server.
+//
+// Two emails go out for each form: the enquiry to the business, and a short
+// confirmation to the customer. Anyone can type any email address into the
+// form, so the confirmation must never repeat what the visitor typed: only a
+// first name that is plain letters, the start date, a hire length from the
+// form's own list, and the equipment name read back from the catalogue.
+// Otherwise the form could be used to send anyone a message of a stranger's
+// choosing.
+
+import { renderEmail, renderText } from './email-layout';
+import { site } from '../config/site';
 
 export type FormKind = 'enquiry' | 'booking';
+
+/** The choices in the booking form's "How long for" list. */
+export const HIRE_LENGTHS = ['1 day', 'Weekend', '2 to 4 days', '1 week', 'Longer than a week'] as const;
 
 export interface Submission {
   kind: FormKind;
@@ -11,8 +25,11 @@ export interface Submission {
   message: string;
   /** Enquiry form only, for example "Hire in Cheshunt" from a town page. */
   subject: string;
-  /** Booking request only. */
+  /** Booking request only. As posted by the form; see equipmentCategory and equipmentSlug. */
   equipment: string;
+  /** Booking request only: where the equipment page is, so the name can be checked against the catalogue. */
+  equipmentCategory: string;
+  equipmentSlug: string;
   startDate: string;
   hireLength: string;
   delivery: string;
@@ -38,6 +55,7 @@ const LIMITS = {
 
 const EMAIL = /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]{2,}$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 function field(data: FormData, key: string, max: number, singleLine = true): string {
   const raw = data.get(key);
@@ -65,6 +83,8 @@ export function parseSubmission(data: FormData): ParseResult {
     message: field(data, 'message', LIMITS.message, false),
     subject: field(data, 'subject', LIMITS.subject),
     equipment: field(data, 'equipment', LIMITS.equipment),
+    equipmentCategory: field(data, 'equipment-category', 80),
+    equipmentSlug: field(data, 'equipment-slug', 120),
     startDate: field(data, 'start-date', LIMITS.startDate),
     hireLength: field(data, 'hire-length', LIMITS.hireLength),
     delivery: field(data, 'delivery', LIMITS.delivery),
@@ -84,7 +104,25 @@ export function parseSubmission(data: FormData): ParseResult {
     if (!submission.jobLocation) return { ok: false, reason: 'invalid', detail: 'job location missing' };
   }
 
+  // Slugs that are not slugs are ignored rather than rejected: the booking still
+  // goes through, the equipment name just is not checked.
+  if (!SLUG.test(submission.equipmentCategory) || !SLUG.test(submission.equipmentSlug)) {
+    submission.equipmentCategory = '';
+    submission.equipmentSlug = '';
+  }
+
   return { ok: true, submission };
+}
+
+/**
+ * The first word of the name, if it is plain letters (hyphens and apostrophes
+ * allowed), with a capital first letter. Anything else, such as a web address
+ * typed into the name box, gives null and the email says "Hello" instead.
+ */
+export function firstName(name: string): string | null {
+  const first = name.trim().split(/\s+/)[0] ?? '';
+  if (!/^\p{L}[\p{L}'\u2019-]{0,29}$/u.test(first)) return null;
+  return first.charAt(0).toLocaleUpperCase('en-GB') + first.slice(1);
 }
 
 function formatDate(iso: string): string {
@@ -99,16 +137,20 @@ function formatDate(iso: string): string {
   }).format(date);
 }
 
-const escapeHtml = (value: string) =>
-  value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-
 export interface EmailContent {
   subject: string;
   text: string;
   html: string;
 }
 
-export function buildEmail(s: Submission, siteName: string): EmailContent {
+/** Digits and a leading plus only, for a tel: link. Null if it does not look like a phone number. */
+function telHref(phone: string): string | null {
+  const cleaned = phone.replace(/[^\d+]/g, '').replace(/(?!^)\+/g, '');
+  return cleaned.replace(/\D/g, '').length >= 7 ? `tel:${cleaned}` : null;
+}
+
+/** The email to the business, with everything the customer typed. */
+export function buildEmail(s: Submission, origin: string): EmailContent {
   const rows: [string, string][] =
     s.kind === 'booking'
       ? [
@@ -131,55 +173,98 @@ export function buildEmail(s: Submission, siteName: string): EmailContent {
   const heading = s.kind === 'booking' ? 'Booking request from the website' : 'Enquiry from the website';
   const subject =
     s.kind === 'booking' ? `Booking request: ${s.equipment}, from ${s.name}` : `Website enquiry from ${s.name}`;
-  const messageLabel = s.kind === 'booking' ? 'Anything we should know' : 'Message';
+  const note = s.message ? { label: s.kind === 'booking' ? 'Anything we should know' : 'Message', text: s.message } : undefined;
   const footer =
     s.kind === 'booking'
       ? 'This is a request, not a confirmed booking. Reply to this email or call the customer to confirm availability and price.'
       : 'Reply to this email to answer the customer directly.';
+  const smallPrint = `Sent from the ${site.name} website, which also emails the customer to say it was received.`;
+  const tel = telHref(s.phone);
 
-  const text = [
+  const html = renderEmail({
+    origin,
+    preheader: `${s.name}, ${s.phone}`,
     heading,
-    '',
-    ...rows.map(([label, value]) => `${label}: ${value}`),
-    ...(s.message ? ['', `${messageLabel}:`, s.message] : []),
-    '',
-    footer,
-    `Sent from the ${siteName} website.`,
-  ].join('\n');
-
-  const html =
-    `<div style="font-family: Arial, Helvetica, sans-serif; font-size: 15px; line-height: 1.5; color: #16202b;">` +
-    `<h1 style="font-size: 20px; margin: 0 0 16px;">${escapeHtml(heading)}</h1>` +
-    `<table cellpadding="0" cellspacing="0" style="border-collapse: collapse;">` +
-    rows
-      .map(
-        ([label, value]) =>
-          `<tr><td style="padding: 6px 16px 6px 0; color: #55606c; vertical-align: top;">${escapeHtml(label)}</td>` +
-          `<td style="padding: 6px 0; font-weight: bold;">${escapeHtml(value)}</td></tr>`,
-      )
-      .join('') +
-    `</table>` +
-    (s.message
-      ? `<p style="margin: 20px 0 6px; color: #55606c;">${escapeHtml(messageLabel)}</p>` +
-        `<p style="margin: 0; white-space: pre-wrap;">${escapeHtml(s.message)}</p>`
-      : '') +
-    `<p style="margin: 24px 0 0; color: #55606c; font-size: 13px;">${escapeHtml(footer)}<br>` +
-    `Sent from the ${escapeHtml(siteName)} website.</p>` +
-    `</div>`;
+    rows,
+    note,
+    paragraphsAfter: [footer],
+    button: tel ? { label: 'Call the customer', href: tel } : undefined,
+    smallPrint,
+  });
+  const text = renderText({ origin, heading, rows, note, paragraphsAfter: [footer], smallPrint });
 
   return { subject: subject.slice(0, 200), text, html };
+}
+
+/**
+ * The confirmation to the customer. Contains nothing the visitor typed except
+ * what has been checked: see the note at the top of this file.
+ */
+export function buildConfirmation(s: Submission, origin: string, checkedEquipment: string | null): EmailContent {
+  const name = firstName(s.name);
+  const greeting = name ? `Hi ${name},` : 'Hello,';
+  // A non-breaking space keeps the number on one line on phones.
+  const phone = site.contact.phoneDisplay.replace(/ /g, '\u00A0');
+  const button = { label: `Call ${site.contact.phoneDisplay}`, href: `tel:${site.contact.phoneHref}` };
+  const signOff = ['Thanks,', `The team at ${site.name}`];
+
+  if (s.kind === 'booking') {
+    const rows: [string, string][] = [
+      ...(checkedEquipment ? ([['Equipment', checkedEquipment]] as [string, string][]) : []),
+      ['Start date', formatDate(s.startDate)],
+      ...((HIRE_LENGTHS as readonly string[]).includes(s.hireLength) ? ([['How long for', s.hireLength]] as [string, string][]) : []),
+    ];
+    const heading = 'Thanks for your booking request';
+    const paragraphs = [
+      "We've received your request. We'll check availability and price, then get back to you shortly to confirm.",
+    ];
+    const paragraphsAfter = [
+      "Please note this isn't a confirmed booking yet. Your hire is booked once we've confirmed it with you.",
+      `If anything changes or it's urgent, call us on ${phone}.`,
+    ];
+    const smallPrint = `You're getting this email because this address was used to send a booking request on the ${site.name} website. If that wasn't you, you can ignore it.`;
+    return {
+      subject: "We've received your booking request",
+      html: renderEmail({ origin, preheader: paragraphs[0], heading, greeting, paragraphs, rows, paragraphsAfter, button, signOff, smallPrint }),
+      text: renderText({ origin, heading, greeting, paragraphs, rows, paragraphsAfter, signOff, smallPrint }),
+    };
+  }
+
+  const heading = 'Thanks for getting in touch';
+  const paragraphs = ["We've received your enquiry and one of the team will get back to you shortly."];
+  const paragraphsAfter = [`If it's urgent, give us a call on ${phone}.`];
+  const smallPrint = `You're getting this email because this address was used to send an enquiry on the ${site.name} website. If that wasn't you, you can ignore it.`;
+  return {
+    subject: "We've received your enquiry",
+    html: renderEmail({ origin, preheader: paragraphs[0], heading, greeting, paragraphs, paragraphsAfter, button, signOff, smallPrint }),
+    text: renderText({ origin, heading, greeting, paragraphs, paragraphsAfter, signOff, smallPrint }),
+  };
+}
+
+/** The address part of "Name <address>", or the whole value if there are no brackets. */
+export function addressOf(from: string): string {
+  const match = from.match(/<([^<>\s]+@[^<>\s]+)>\s*$/);
+  return (match ? match[1] : from).trim();
+}
+
+/** Removes email addresses from text before it goes in the log. */
+export function withoutAddresses(text: string): string {
+  return text.replace(/[^\s@<>"',;:()]+@[^\s@<>"',;:()]+/g, '[address]');
 }
 
 export interface MailSettings {
   apiKey: string;
   to: string[];
   from: string;
+  replyTo: string;
+  /** Gives up after this long. The whole request must finish inside Netlify's 10 second limit. */
+  timeoutMs: number;
 }
 
 export type SendResult = { ok: true; id: string | null } | { ok: false; status: number; detail: string };
 
 // Resend's REST API. No SDK needed for a single call.
-export async function sendWithResend(settings: MailSettings, email: EmailContent, replyTo: string): Promise<SendResult> {
+export async function sendWithResend(settings: MailSettings, email: EmailContent): Promise<SendResult> {
   try {
     const response = await fetch('https://api.resend.com/emails', {
       method: 'POST',
@@ -190,12 +275,12 @@ export async function sendWithResend(settings: MailSettings, email: EmailContent
       body: JSON.stringify({
         from: settings.from,
         to: settings.to,
-        reply_to: replyTo,
+        reply_to: settings.replyTo,
         subject: email.subject,
         text: email.text,
         html: email.html,
       }),
-      signal: AbortSignal.timeout(10000),
+      signal: AbortSignal.timeout(settings.timeoutMs),
     });
 
     if (!response.ok) {

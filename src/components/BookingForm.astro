@@ -3,17 +3,24 @@
 // confirmed booking: there is no live availability and no payment. The client
 // replies to confirm. Posts to /api/enquiry, which emails it through Resend.
 // Field names are read in src/lib/enquiries.ts: change them in both places.
+// The category and slug let the server read the equipment's name back from the
+// catalogue, so the customer's confirmation never repeats text from the form.
 import { site } from '../config/site';
+import { HIRE_LENGTHS } from '../lib/enquiries';
 
 interface Props {
   equipment: string;
+  categorySlug: string;
+  productSlug: string;
 }
 
-const { equipment } = Astro.props;
+const { equipment, categorySlug, productSlug } = Astro.props;
 ---
 
 <form method="POST" action="/api/enquiry">
   <input type="hidden" name="form" value="booking" />
+  <input type="hidden" name="equipment-category" value={categorySlug} />
+  <input type="hidden" name="equipment-slug" value={productSlug} />
   <p class="visually-hidden">
     <label>Leave this field empty <input name="leave-blank" tabindex="-1" autocomplete="off" /></label>
   </p>
@@ -30,11 +37,7 @@ const { equipment } = Astro.props;
       <label for="booking-length">How long for</label>
       <select id="booking-length" name="hire-length" required>
         <option value="">Choose</option>
-        <option>1 day</option>
-        <option>Weekend</option>
-        <option>2 to 4 days</option>
-        <option>1 week</option>
-        <option>Longer than a week</option>
+        {HIRE_LENGTHS.map((length) => <option>{length}</option>)}
       </select>
     </div>
   </div>

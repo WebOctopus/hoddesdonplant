@@ -14,7 +14,8 @@ Written 10 December 2026, updated 11 December 2026 (spreadsheet import and bulk 
   fallback so the templates can be styled now.
 - Enquiry form and a "request to book" form on every equipment page. Both post
   to `/api/enquiry`, which emails them through Resend (email only, no CRM,
-  nothing stored).
+  nothing stored), then sends the customer a branded confirmation that
+  repeats nothing they typed (see README, "Enquiry emails").
 - Private editor, one sign-in for both parts:
   - /admin: equipment. Categories (name, summary, introduction, picture,
     position, draft or published, Google settings) and equipment (category,
@@ -112,9 +113,12 @@ Written 10 December 2026, updated 11 December 2026 (spreadsheet import and bulk 
 
 Not checked, because it needs a deployed site or a database:
 
-- Real email delivery. No email has actually been sent through Resend: there
-  is no API key or verified sending domain yet. Send a test of both forms from
-  the deployed site once the three Resend variables are set.
+- Real email delivery was tested on 14 December: hoddesdonplant.co.uk is
+  verified in Resend (EU region, records in IONOS), and both forms delivered
+  to a test inbox from the live netlify.app site. The customer confirmation was
+  added afterwards and tested with a stand-in for Resend; send one more test of
+  each form after it deploys. Delivery into the sales@ IONOS mailbox is not yet
+  tested.
 - The editors' tests ran against a stand-in for Supabase. Jamie has used them
   against the real project, and on 11 December the deployed site at
   https://hoddesdonplanthire.netlify.app showed the real dumpers, photos and
@@ -128,12 +132,13 @@ Not checked, because it needs a deployed site or a database:
 - **Open Graph share image.** None set, so shared links show no picture.
 - **Netlify site.** Live at https://hoddesdonplanthire.netlify.app, built
   from `main` on GitHub (WebOctopus/hoddesdonplant), with the two Supabase
-  variables set. Still to do: the three Resend variables, the custom domain,
-  and the launch switch.
-- **Resend.** Needs an API key, a verified sending domain and the three
-  environment variables (see README). The client's own domain cannot be
-  verified until its DNS is back under control, so a domain you already have
-  verified in Resend may be needed for the sender at first.
+  variables and the three Resend variables set. Still to do: the custom
+  domain and the launch switch.
+- **Resend.** Done: hoddesdonplant.co.uk verified on 14 December. Before
+  launch, `ENQUIRY_TO_EMAIL` goes back to sales@ and `ENQUIRY_FROM_EMAIL`
+  should be a separate sender such as `Hoddesdon Plant Hire website
+  <enquiries@hoddesdonplant.co.uk>`, so enquiries are not "from sales@ to
+  sales@".
 
 ## 4. Supabase
 

@@ -115,7 +115,11 @@ const crumbs = product
               <p class="small muted">
                 Or call <a href={`tel:${site.contact.phoneHref}`}>{site.contact.phoneDisplay}</a>.
               </p>
-              <BookingForm equipment={[product.title, model].filter(Boolean).join(' - ')} />
+              <BookingForm
+                equipment={[product.title, model].filter(Boolean).join(' - ')}
+                categorySlug={product.category?.slug ?? categorySlug}
+                productSlug={product.slug}
+              />
             </div>
           </aside>
         </div>
