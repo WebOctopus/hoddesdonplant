@@ -35,14 +35,36 @@ export interface Admin {
   dirty: { value: boolean };
 }
 
+/** A fixed value, or one worked out when the view is shown. */
+type PerView = Record<string, string | (() => string)>;
+
 interface Options {
   /** The views that belong to this editor. Any other view means "go to the start". */
   editorViews: string[];
-  /** Shown when an editor signs in, or when the page is not on one of its own views. */
-  home(admin: Admin): Promise<void>;
+  /**
+   * Opens the view the web address asks for: the part after #, such as
+   * "#categories", or "" for the start. Called when an editor signs in, and when
+   * a menu link to this same page is used, or Back and Forward.
+   */
+  route(admin: Admin, hash: string): Promise<void>;
+  /** The menu item (data-nav in AdminShell.astro) to highlight for each view. */
+  nav: PerView;
+  /**
+   * The web address ending for each view, so a reload, a bookmark or the Back
+   * button comes back to it. "" means none. Views not listed leave it as it is.
+   */
+  hashes?: PerView;
   /** Wording for database error codes on this page, e.g. a duplicate web address. */
   messages?: Messages;
 }
+
+const valueFor = (map: PerView | undefined, view: string): string | undefined => {
+  const value = map?.[view];
+  return typeof value === 'function' ? value() : value;
+};
+
+/** "/admin/" and "/admin" are the same page. */
+const samePath = (a: string, b: string) => a.replace(/\/+$/, '') === b.replace(/\/+$/, '');
 
 const MAX_IMAGE_WIDTH = 1600;
 
@@ -117,7 +139,88 @@ export function startAdmin(options: Options): Admin | null {
     // A message about the screen being left no longer applies.
     if (scope.dataset.current !== name) scope.querySelector<HTMLElement>('p[data-status]')!.hidden = true;
     scope.dataset.current = name;
+
+    // Highlight the menu item for this view, and open its group if it was folded away.
+    const navId = valueFor(options.nav, name);
+    if (navId) {
+      scope.querySelectorAll<HTMLAnchorElement>('[data-nav]').forEach((link) => {
+        if (link.dataset.nav === navId) {
+          link.setAttribute('aria-current', 'page');
+          const group = link.closest<HTMLElement>('[data-group]');
+          if (group) setGroupOpen(group, true);
+        } else {
+          link.removeAttribute('aria-current');
+        }
+      });
+    }
+
+    // Put the view in the web address without adding a step to Back.
+    const hash = valueFor(options.hashes, name);
+    if (hash !== undefined && window.location.hash !== hash) {
+      window.history.replaceState(window.history.state, '', `${window.location.pathname}${window.location.search}${hash}`);
+    }
+    lastUrl = window.location.href;
   };
+
+  // ---------- the menu ----------
+  // Each group folds away; which ones are folded is remembered in this browser.
+  // On narrow screens the whole menu sits behind the Menu button.
+
+  const FOLDED_KEY = 'hph-admin-folded-groups';
+  let lastUrl = window.location.href;
+
+  function folded(): Set<string> {
+    try {
+      const value = JSON.parse(window.localStorage.getItem(FOLDED_KEY) ?? '[]');
+      return new Set(Array.isArray(value) ? value.map(String) : []);
+    } catch {
+      return new Set();
+    }
+  }
+
+  function setGroupOpen(group: HTMLElement, open: boolean): void {
+    group.querySelector<HTMLButtonElement>('[data-group-toggle]')?.setAttribute('aria-expanded', String(open));
+    const items = group.querySelector<HTMLElement>('ul');
+    if (items) items.hidden = !open;
+  }
+
+  const startFolded = folded();
+  scope.querySelectorAll<HTMLElement>('[data-group]').forEach((group) => {
+    const id = group.dataset.group ?? '';
+    const holdsCurrent = Boolean(group.querySelector('[aria-current="page"]'));
+    setGroupOpen(group, holdsCurrent || !startFolded.has(id));
+    group.querySelector<HTMLButtonElement>('[data-group-toggle]')?.addEventListener('click', (event) => {
+      const open = (event.currentTarget as HTMLElement).getAttribute('aria-expanded') !== 'true';
+      setGroupOpen(group, open);
+      const set = folded();
+      if (open) set.delete(id);
+      else set.add(id);
+      try {
+        window.localStorage.setItem(FOLDED_KEY, JSON.stringify([...set]));
+      } catch {
+        // Private browsing can refuse storage; the menu still works, it just forgets.
+      }
+    });
+  });
+
+  const sidebar = scope.querySelector<HTMLElement>('[data-sidebar]');
+  const menuButton = scope.querySelector<HTMLButtonElement>('[data-menu-button]');
+
+  function setMenuOpen(open: boolean): void {
+    if (!sidebar || !menuButton) return;
+    if (open) sidebar.dataset.open = '';
+    else delete sidebar.dataset.open;
+    menuButton.setAttribute('aria-expanded', String(open));
+    menuButton.textContent = open ? 'Close menu' : 'Menu';
+  }
+
+  menuButton?.addEventListener('click', () => setMenuOpen(menuButton.getAttribute('aria-expanded') !== 'true'));
+  scope.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && sidebar?.dataset.open !== undefined) {
+      setMenuOpen(false);
+      menuButton?.focus();
+    }
+  });
 
   const url = import.meta.env.PUBLIC_SUPABASE_URL;
   const key = import.meta.env.PUBLIC_SUPABASE_PUBLISHABLE_KEY;
@@ -219,7 +322,9 @@ export function startAdmin(options: Options): Admin | null {
       show('denied');
       return;
     }
-    if (!options.editorViews.includes(scope!.dataset.current ?? '')) await run(() => options.home(admin));
+    if (!options.editorViews.includes(scope!.dataset.current ?? '')) {
+      await run(() => options.route(admin, window.location.hash));
+    }
   }
 
   q<HTMLFormElement>('[data-form="login"]').addEventListener('submit', (event) => {
@@ -266,7 +371,7 @@ export function startAdmin(options: Options): Admin | null {
       }
       recovering = false;
       form.reset();
-      if (isEditor(session)) await options.home(admin);
+      if (isEditor(session)) await options.route(admin, window.location.hash);
       else show('denied');
       notify('Password saved.');
     });
@@ -278,12 +383,38 @@ export function startAdmin(options: Options): Admin | null {
     void supabase.auth.signOut();
   });
 
-  // Leaving for the other editor, or closing the tab, with unsaved changes.
+  // Menu links. A link to another editor loads that page as normal; a link to a
+  // view on this page opens it here. Either way, unsaved changes are checked first.
   scope.querySelectorAll<HTMLAnchorElement>('[data-admin-nav] a').forEach((link) => {
     link.addEventListener('click', (event) => {
-      if (dirty.value && !window.confirm('You have unsaved changes. Leave without saving?')) event.preventDefault();
-      else dirty.value = false;
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return; // a new tab
+      if (dirty.value && !window.confirm('You have unsaved changes. Leave without saving?')) {
+        event.preventDefault();
+        return;
+      }
+      dirty.value = false;
+      setMenuOpen(false);
+      const target = new URL(link.href);
+      if (!samePath(target.pathname, window.location.pathname)) return;
+      event.preventDefault();
+      if (target.hash !== window.location.hash) {
+        window.history.pushState(null, '', `${window.location.pathname}${window.location.search}${target.hash}`);
+      }
+      lastUrl = window.location.href;
+      void run(() => options.route(admin, target.hash));
     });
+  });
+
+  // Back and Forward between views on this page.
+  window.addEventListener('popstate', () => {
+    if (!isEditor(session) || recovering) return;
+    if (dirty.value && !window.confirm('You have unsaved changes. Leave without saving?')) {
+      window.history.pushState(null, '', lastUrl);
+      return;
+    }
+    dirty.value = false;
+    lastUrl = window.location.href;
+    void run(() => options.route(admin, window.location.hash));
   });
 
   window.addEventListener('beforeunload', (event) => {

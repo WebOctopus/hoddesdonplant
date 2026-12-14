@@ -8,14 +8,11 @@ const host = new URL(site.url).host;
 ---
 
 <AdminShell title="Equipment editor" current="equipment">
-  <!-- ======================================================== list -->
+  <!-- =================================================== equipment -->
   <section class="admin__panel" data-view="list" hidden>
     <div class="admin__heading">
       <h1>Equipment</h1>
-      <div class="btn-row">
-        <button class="btn btn--ghost" type="button" data-action="sheets">Import or export</button>
-        <button class="btn" type="button" data-action="new-product">Add equipment</button>
-      </div>
+      <button class="btn" type="button" data-action="new-product">Add equipment</button>
     </div>
 
     <div class="admin__tools">
@@ -56,46 +53,44 @@ const host = new URL(site.url).host;
       </div>
     </div>
     <ul class="admin__list admin__list--select" data-products></ul>
-
-    <div class="admin__section stack">
-      <div class="admin__heading">
-        <h2>Categories</h2>
-        <button class="btn btn--ghost" type="button" data-action="new-category">Add a category</button>
-      </div>
-      <p class="admin__note measure">
-        Equipment only appears on the website while both it and its category are published. Putting a
-        category back to draft hides everything in it.
-      </p>
-      <p class="muted" data-categories-empty hidden>
-        There are no categories yet. Add one first, for example "Mini diggers", then add equipment to it.
-      </p>
-      <div class="admin__bulk" data-bulk="categories">
-        <p class="small" data-bulk-count aria-live="polite"></p>
-        <div class="btn-row">
-          <button class="btn btn--ghost btn--small" type="button" data-bulk-action="drafts">Select all draft categories</button>
-          <button class="btn btn--ghost btn--small" type="button" data-bulk-action="clear">Clear</button>
-          <button class="btn btn--small" type="button" data-bulk-action="publish">Publish selected</button>
-          <button class="btn btn--ghost btn--small" type="button" data-bulk-action="draft">Back to draft</button>
-        </div>
-      </div>
-      <div class="admin__confirm" data-bulk-confirm="categories" role="region" aria-label="Check before changing several" hidden>
-        <p data-confirm-text tabindex="-1"></p>
-        <ul class="admin__points" data-confirm-notes></ul>
-        <div class="btn-row">
-          <button class="btn btn--small" type="button" data-confirm-go>Go ahead</button>
-          <button class="btn btn--ghost btn--small" type="button" data-confirm-cancel>Cancel</button>
-        </div>
-      </div>
-      <ul class="admin__list admin__list--select" data-categories></ul>
-    </div>
   </section>
 
-  <!-- ====================================================== sheets -->
-  <section class="admin__panel" data-view="sheets" hidden>
+  <!-- ================================================== categories -->
+  <section class="admin__panel" data-view="categories" hidden>
     <div class="admin__heading">
-      <button class="btn btn--ghost btn--small" type="button" data-action="back">Back to equipment</button>
+      <h1>Categories</h1>
+      <button class="btn" type="button" data-action="new-category">Add a category</button>
     </div>
-    <h1>Import or export</h1>
+    <p class="admin__note measure">
+      Equipment only appears on the website while both it and its category are published. Putting a
+      category back to draft hides everything in it.
+    </p>
+    <p class="muted" data-categories-empty hidden>
+      There are no categories yet. Add one first, for example "Mini diggers", then add equipment to it.
+    </p>
+    <div class="admin__bulk" data-bulk="categories">
+      <p class="small" data-bulk-count aria-live="polite"></p>
+      <div class="btn-row">
+        <button class="btn btn--ghost btn--small" type="button" data-bulk-action="drafts">Select all draft categories</button>
+        <button class="btn btn--ghost btn--small" type="button" data-bulk-action="clear">Clear</button>
+        <button class="btn btn--small" type="button" data-bulk-action="publish">Publish selected</button>
+        <button class="btn btn--ghost btn--small" type="button" data-bulk-action="draft">Back to draft</button>
+      </div>
+    </div>
+    <div class="admin__confirm" data-bulk-confirm="categories" role="region" aria-label="Check before changing several" hidden>
+      <p data-confirm-text tabindex="-1"></p>
+      <ul class="admin__points" data-confirm-notes></ul>
+      <div class="btn-row">
+        <button class="btn btn--small" type="button" data-confirm-go>Go ahead</button>
+        <button class="btn btn--ghost btn--small" type="button" data-confirm-cancel>Cancel</button>
+      </div>
+    </div>
+    <ul class="admin__list admin__list--select" data-categories></ul>
+  </section>
+
+  <!-- ============================================ import and export -->
+  <section class="admin__panel" data-view="sheets" hidden>
+    <h1>Import and export</h1>
     <p class="measure">
       Export to a spreadsheet, change or add rows in Excel, Numbers or Google Sheets, save it as CSV, then import it
       here. You see exactly what will change before anything is saved, and everything imported is saved as a draft
@@ -169,7 +164,7 @@ const host = new URL(site.url).host;
   <!-- ====================================================== import -->
   <section class="admin__panel" data-view="import" hidden>
     <div class="admin__heading">
-      <button class="btn btn--ghost btn--small" type="button" data-action="import-cancel">Back to import or export</button>
+      <button class="btn btn--ghost btn--small" type="button" data-action="import-cancel">Back to import and export</button>
     </div>
     <h1 data-import-title tabindex="-1">Check the import</h1>
     <p class="measure admin__summary" data-import-summary></p>
@@ -197,7 +192,7 @@ const host = new URL(site.url).host;
   <!-- ==================================================== category -->
   <section class="admin__panel" data-view="category" hidden>
     <div class="admin__heading">
-      <button class="btn btn--ghost btn--small" type="button" data-action="back">Back to equipment</button>
+      <button class="btn btn--ghost btn--small" type="button" data-action="back">Back to categories</button>
       <p class="small muted" data-category-state></p>
     </div>
 

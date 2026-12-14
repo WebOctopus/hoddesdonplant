@@ -1,36 +1,253 @@
-/* The private editors at /admin and /admin/blog. Loaded by AdminShell.astro only. */
-.admin__brand {
-  gap: 0.9rem;
-  font-weight: 700;
-}
+/* The private editors at /admin, /admin/photos and /admin/blog. Loaded by AdminShell.astro only. */
+/* ---------- frame: menu down the left, content on the right ---------- */
 
 .admin {
-  max-width: 78rem;
-  margin-inline: auto;
-  padding: 0 var(--gutter) 5rem;
+  --sidebar-width: 16rem;
+  min-height: 100vh;
 }
 
 .admin h1 {
   font-size: var(--step-3);
 }
 
-.admin__bar {
+.admin__sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 1.75rem;
+  padding: 1.5rem 1rem;
+  background: var(--dark);
+  color: #fff;
+}
+
+.admin__sidebar-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 1rem;
-  min-height: 4.75rem;
-  border-bottom: 1px solid var(--line);
-  margin-bottom: 2.5rem;
 }
 
-.admin__bar-actions {
+.admin__brand {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.45rem;
+  padding-inline: 0.5rem;
+  color: #fff;
+  text-decoration: none;
+}
+
+.admin__brand .logo {
+  height: 2.4rem;
+}
+
+.admin__brand span {
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #b9c9e2;
+}
+
+.admin__menu {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2rem;
+}
+
+.admin__group + .admin__group {
+  margin-top: 1.25rem;
+}
+
+.admin__group-toggle {
   display: flex;
   align-items: center;
-  gap: 1rem;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0.35rem 0.5rem;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: #9fb3d1;
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
 }
 
-.admin__bar-actions[hidden],
+.admin__group-toggle::after {
+  content: '';
+  width: 0.4rem;
+  height: 0.4rem;
+  margin-right: 0.3rem;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: translateY(-0.1rem) rotate(45deg);
+  transition: transform 0.15s;
+}
+
+.admin__group-toggle[aria-expanded='false']::after {
+  transform: rotate(-45deg);
+}
+
+.admin__group-toggle:hover {
+  color: #fff;
+}
+
+.admin__group-items {
+  list-style: none;
+  margin: 0.3rem 0 0;
+  padding: 0;
+}
+
+.admin__group-items li + li {
+  margin-top: 0.15rem;
+}
+
+.admin__group-items a {
+  display: block;
+  padding: 0.5rem 0.75rem;
+  border-left: 3px solid transparent;
+  border-radius: 0 6px 6px 0;
+  color: #e3eaf5;
+  font-weight: 550;
+  text-decoration: none;
+}
+
+.admin__group-items a:hover {
+  background: rgb(255 255 255 / 0.08);
+  color: #fff;
+}
+
+.admin__group-items a[aria-current='page'] {
+  border-left-color: var(--accent);
+  background: rgb(255 255 255 / 0.13);
+  color: #fff;
+  font-weight: 700;
+}
+
+.admin__sidebar a:focus-visible,
+.admin__sidebar button:focus-visible {
+  outline: 3px solid var(--accent-soft);
+  outline-offset: 2px;
+}
+
+.admin__account {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.6rem;
+  margin-top: auto;
+  padding: 1.25rem 0.5rem 0;
+  border-top: 1px solid rgb(255 255 255 / 0.15);
+  font-size: var(--step--1);
+}
+
+.admin__site-link {
+  color: var(--accent-soft);
+  font-weight: 600;
+}
+
+.admin__user {
+  margin: 0;
+  color: #b9c9e2;
+  overflow-wrap: anywhere;
+}
+
+.admin__sign-out,
+.admin__menu-button {
+  padding: 0.45rem 0.9rem;
+  border: 1px solid rgb(255 255 255 / 0.45);
+  border-radius: 6px;
+  background: none;
+  color: #fff;
+  font: inherit;
+  font-size: var(--step--1);
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.admin__sign-out:hover,
+.admin__menu-button:hover {
+  background: rgb(255 255 255 / 0.1);
+}
+
+.admin__menu-button {
+  display: none;
+}
+
+.admin__content {
+  min-width: 0;
+  max-width: 82rem;
+  padding: 2rem var(--gutter) 5rem;
+}
+
+/* Wide screens: the menu stays in place down the left while the page scrolls. */
+@media (min-width: 60rem) {
+  .admin {
+    display: grid;
+    grid-template-columns: var(--sidebar-width) minmax(0, 1fr);
+    align-items: start;
+    /* The menu's column stays blue to the foot of a long page. */
+    background: linear-gradient(to right, var(--dark) var(--sidebar-width), #fff var(--sidebar-width));
+  }
+
+  .admin__sidebar {
+    position: sticky;
+    top: 0;
+    height: 100vh;
+    overflow-y: auto;
+  }
+
+  .admin__content {
+    padding: 2.25rem clamp(1.5rem, 3vw, 3rem) 5rem;
+  }
+}
+
+/* Narrow screens: a bar across the top, with the menu behind the Menu button. */
+@media (max-width: 59.99rem) {
+  .admin__sidebar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    gap: 0;
+    padding: 0.7rem var(--gutter);
+  }
+
+  .admin__brand {
+    flex-direction: row;
+    align-items: center;
+    gap: 0.75rem;
+    padding-inline: 0;
+  }
+
+  .admin__brand .logo {
+    height: 2rem;
+  }
+
+  .admin__menu-button {
+    display: inline-flex;
+  }
+
+  .admin__menu {
+    display: none;
+  }
+
+  .admin__sidebar[data-open] .admin__menu {
+    display: flex;
+    gap: 1.5rem;
+    max-height: calc(100vh - 4rem);
+    overflow-y: auto;
+    padding: 1.25rem 0 0.75rem;
+  }
+
+  .admin__status {
+    top: 4.25rem;
+  }
+}
+
 .admin [hidden] {
   display: none !important;
 }
@@ -74,25 +291,39 @@
   border-top: 2px solid var(--ink);
 }
 
+/* Rows: the name and its details on one line, then status, date and Edit. */
 .admin__list li {
   display: grid;
-  gap: 0.5rem 1.5rem;
-  padding-block: 1.1rem;
+  align-items: center;
+  gap: 0.3rem 1.25rem;
+  padding: 0.55rem 0.5rem;
   border-bottom: 1px solid var(--line);
+}
+
+.admin__list li:hover {
+  background: #f6f8fc;
 }
 
 @media (min-width: 44rem) {
   .admin__list li {
-    grid-template-columns: 1fr 8rem 10rem auto;
-    align-items: center;
+    grid-template-columns: minmax(0, 1fr) 8.5rem 12.75rem auto;
   }
 }
 
 .admin__list strong {
   font-family: var(--font-display);
   font-stretch: 90%;
-  font-size: var(--step-1);
-  line-height: 1.15;
+  font-size: 1.05rem;
+  line-height: 1.35;
+}
+
+.admin__list li > .small {
+  white-space: nowrap;
+}
+
+.admin__list .btn--small {
+  min-height: 2.2rem;
+  padding: 0.25rem 0.95rem;
 }
 
 .admin__badge {
@@ -117,7 +348,7 @@
 
   .admin__side {
     position: sticky;
-    top: 5rem;
+    top: 1.5rem;
   }
 }
 
@@ -254,31 +485,6 @@
   border-top: 1px solid var(--line);
 }
 
-/* ---------- section links ---------- */
-
-.admin__nav {
-  display: flex;
-  gap: 0.25rem;
-  margin-right: auto;
-}
-
-.admin__nav a {
-  padding: 0.45rem 0.9rem;
-  border-radius: 6px;
-  color: var(--ink);
-  font-weight: 650;
-  text-decoration: none;
-}
-
-.admin__nav a:hover {
-  background: var(--tint);
-}
-
-.admin__nav a[aria-current='page'] {
-  background: var(--ink);
-  color: #fff;
-}
-
 /* ---------- equipment editor ---------- */
 
 .admin__section {
@@ -294,8 +500,8 @@
 }
 
 .admin__list .admin__sub {
-  display: block;
-  margin-top: 0.25rem;
+  display: inline;
+  margin-left: 0.65rem;
   font-family: var(--font-body);
   font-size: var(--step--1);
   font-weight: 400;
@@ -434,18 +640,6 @@
   padding: 0;
 }
 
-/* Small screens: the bar wraps, and the signed-in address gives way. */
-.admin__bar {
-  flex-wrap: wrap;
-  padding-block: 0.75rem;
-}
-
-@media (max-width: 40rem) {
-  .admin__brand > span,
-  .admin [data-user-email] {
-    display: none;
-  }
-}
 
 /* Tables in the blog editor */
 .admin__body .tableWrapper {
@@ -854,7 +1048,7 @@
 }
 
 .admin__list--select li {
-  grid-template-columns: 1.75rem 1fr;
+  grid-template-columns: 1.6rem minmax(0, 1fr);
 }
 
 .admin__list--select li > * {
@@ -870,7 +1064,7 @@
 
 @media (min-width: 44rem) {
   .admin__list--select li {
-    grid-template-columns: 1.75rem 1fr 8rem 10rem auto;
+    grid-template-columns: 1.6rem minmax(0, 1fr) 8.5rem 12.75rem auto;
   }
 
   .admin__list--select li > * {

@@ -49,10 +49,10 @@ the tokens, so it should not need touching for a rebrand.
 | Form handler | `src/pages/api/enquiry.ts`, `src/lib/enquiries.ts` | Checks the submission and emails it through Resend. Nothing is stored |
 | Blog pages | `src/pages/blog/` | Rendered on demand from Supabase |
 | Equipment editor | `src/pages/admin/index.astro`, `src/scripts/admin-equipment.ts`, `src/scripts/admin-catalogue.ts` | Private, at /admin. Categories and equipment |
-| Spreadsheet import and export | `src/scripts/admin-sheets.ts` | "Import or export" in the equipment editor. CSV files; every imported change is saved as a draft |
+| Spreadsheet import and export | `src/scripts/admin-sheets.ts` | "Import and export" in the editor's menu (/admin#import-export). CSV files; every imported change is saved as a draft |
 | Photos library | `src/pages/admin/photos.astro`, `src/scripts/admin-photos.ts`, `src/scripts/admin-media.ts`, `src/scripts/admin-match.ts` | Private, at /admin/photos. Shared equipment photos, matched to equipment by file name (web address, or tonnage and words) |
 | Blog editor | `src/pages/admin/blog.astro`, `src/scripts/admin-blog.ts` | Private, at /admin/blog |
-| Editor sign-in and uploads | `src/components/AdminShell.astro`, `src/scripts/admin-core.ts`, `src/styles/admin.css` | Shared by both editors. Not indexed |
+| Editor menu, sign-in and uploads | `src/components/AdminShell.astro`, `src/scripts/admin-core.ts`, `src/styles/admin.css` | Shared by all the editors. Not indexed. See "The editor's menu" below |
 | Structured data | `src/lib/schema.ts` | LocalBusiness, breadcrumbs, Service, BlogPosting |
 | Chat assistant | `src/components/ChatWidget.astro` | Empty mount point, switched on in `site.ts` |
 | Database | `supabase/migrations/` | Applied migrations. Dry runs and rollbacks sit beside them in `supabase/dryruns/` and `supabase/rollbacks/` |
@@ -61,6 +61,32 @@ Fixed pages (about, contact, areas list, legal) are prerendered to static HTML.
 Anything that reads from Supabase (home, catalogue, town pages, blog,
 `sitemap.xml`, `rss.xml`) is rendered on demand by a Netlify function and cached
 at the edge for a minute, so an edit in the admin is live without a rebuild.
+
+## The editor's menu
+
+Every editor page has the same menu down the left, in three groups:
+
+| Group | Item | Address |
+| --- | --- | --- |
+| Hire catalogue | Equipment | `/admin` |
+| | Categories | `/admin#categories` |
+| | Import and export | `/admin#import-export` |
+| Photos | Photo library | `/admin/photos` |
+| | Match by file name | `/admin/photos#match` |
+| Blog | Articles | `/admin/blog` |
+| | Write an article | `/admin/blog#new` |
+
+The part after `#` names the view, so reloading, bookmarking and the browser's
+Back button all work. A link to a view on the page already open switches views
+without reloading; unsaved changes are checked first either way. Each editor
+script says which menu item to highlight for each of its views (`nav` in its
+`startAdmin` call) and which address to show (`hashes`), and opens a view from
+an address in its `route` function. A group can be folded away; that is
+remembered in the browser. On screens narrower than 960px the menu sits behind
+a Menu button.
+
+To add a menu item: add it to `groups` in `AdminShell.astro`, then handle its
+address in that page's `route` and map its view in `nav`.
 
 ## Enquiry emails (Resend)
 

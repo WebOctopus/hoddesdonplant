@@ -37,12 +37,17 @@ const BUCKET = 'blog-images';
 const POST_COLUMNS =
   'id, slug, title, excerpt, content_html, cover_image_url, cover_image_alt, category_id, status, published_at, updated_at, seo_title, seo_description, author_name';
 
-// Filled in by start(); startAdmin() calls it once an editor is signed in.
-let loadList: () => Promise<void> = async () => {};
+// Filled in by start(); startAdmin() calls it once an editor is signed in, and
+// when a menu link or Back opens a view on this page.
+let route: (hash: string) => Promise<void> = async () => {};
+// True while the editor holds an article not saved yet ("Write an article").
+let writingNew = false;
 
 const admin = startAdmin({
   editorViews: ['list', 'editor'],
-  home: () => loadList(),
+  route: (_admin, hash) => route(hash),
+  nav: { list: 'articles', editor: () => (writingNew ? 'new-article' : 'articles') },
+  hashes: { list: '', editor: () => (writingNew ? '#new' : '') },
   messages: { '23505': 'Another article already uses that web address. Change it and save again.' },
 });
 
@@ -85,7 +90,12 @@ function start(admin: Admin): void {
 
   // ---------- article list ----------
 
-  loadList = async function (): Promise<void> {
+  route = async (hash: string): Promise<void> => {
+    if (hash === '#new') await openEditor(null);
+    else await loadList();
+  };
+
+  async function loadList(): Promise<void> {
     admin.show('list');
     const { data, error } = await supabase
       .from('blog_posts')
@@ -124,7 +134,7 @@ function start(admin: Admin): void {
         return item;
       }),
     );
-  };
+  }
 
   q('[data-action="new"]').addEventListener('click', () => void run(() => openEditor(null)));
 
@@ -408,6 +418,7 @@ function start(admin: Admin): void {
 
     filling = true;
     current = post;
+    writingNew = !post;
     slugTouched = Boolean(post);
     field<HTMLInputElement>('title').value = post?.title ?? '';
     field<HTMLInputElement>('slug').value = post?.slug ?? '';
@@ -516,10 +527,12 @@ function start(admin: Admin): void {
     if (error) throw error;
 
     current = data as PostRow;
+    writingNew = false;
     field<HTMLInputElement>('slug').value = current.slug;
     slugTouched = true;
     admin.dirty.value = false;
     refreshEditorState();
+    admin.show('editor'); // a new article is now saved: highlight "Articles" and clear #new
 
     if (status === 'published' && !wasPublished) notify('Published. It can take up to a minute to appear on the website.');
     else if (status === 'published') notify('Changes saved. They can take up to a minute to appear on the website.');

@@ -36,12 +36,15 @@ interface CategoryRow {
 const MAX_PHOTOS = 12;
 const BATCH_LIMIT = 300;
 
-// Filled in by start(); startAdmin() calls it once an editor is signed in.
-let loadLibrary: () => Promise<void> = async () => {};
+// Filled in by start(); startAdmin() calls it once an editor is signed in, and
+// when a menu link or Back opens a view on this page.
+let route: (hash: string) => Promise<void> = async () => {};
 
 const admin = startAdmin({
   editorViews: ['library', 'match'],
-  home: () => loadLibrary(),
+  route: (_admin, hash) => route(hash),
+  nav: { library: 'photos', match: 'match' },
+  hashes: { library: '', match: '#match' },
   messages: { '23505': 'Another photo already has that name. Choose a different one.' },
 });
 
@@ -78,10 +81,17 @@ function start(admin: Admin): void {
 
   // ---------- list ----------
 
-  loadLibrary = async function (): Promise<void> {
+  async function loadLibrary(): Promise<void> {
     [library, usage] = await Promise.all([fetchLibrary(admin), fetchUsage(admin)]);
     render();
     admin.show('library');
+  }
+
+  route = async (hash: string): Promise<void> => {
+    matches = [];
+    choice.clear();
+    if (hash === '#match') await prepareMatch();
+    else await loadLibrary();
   };
 
   function render(): void {

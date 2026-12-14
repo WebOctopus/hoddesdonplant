@@ -61,12 +61,24 @@ const IMPORT_MESSAGES = {
   '23514': 'One of the values is too long or in the wrong format. Nothing was saved. Import the file again.',
 };
 
-// Filled in by start(); startAdmin() calls it once an editor is signed in.
-let loadList: () => Promise<void> = async () => {};
+// Filled in by start(); startAdmin() calls it once an editor is signed in, and
+// when a menu link or Back opens a view on this page.
+let route: (hash: string) => Promise<void> = async () => {};
 
+// Views: "list" (equipment), "categories", "product" and "category" (editors),
+// "sheets" (import and export) and "import" (the check before an import saves).
 const admin = startAdmin({
-  editorViews: ['list', 'category', 'product', 'sheets', 'import'],
-  home: () => loadList(),
+  editorViews: ['list', 'categories', 'category', 'product', 'sheets', 'import'],
+  route: (_admin, hash) => route(hash),
+  nav: {
+    list: 'equipment',
+    product: 'equipment',
+    categories: 'categories',
+    category: 'categories',
+    sheets: 'import',
+    import: 'import',
+  },
+  hashes: { list: '', categories: '#categories', sheets: '#import-export', import: '#import-export' },
 });
 
 if (admin) start(admin);
@@ -129,6 +141,10 @@ function start(admin: Admin): void {
   let slugTouched = false;
   let description: RichText | null = null;
   let armedTimer: number | undefined;
+
+  // Which list the editors go back to: equipment or categories.
+  type Section = 'list' | 'categories';
+  let section: Section = 'list';
 
   // Ticked rows on the list, for publishing or unpublishing several at once.
   type BulkKind = 'products' | 'categories';
@@ -233,7 +249,8 @@ function start(admin: Admin): void {
     categories = (data ?? []) as CategoryRow[];
   }
 
-  loadList = async function (): Promise<void> {
+  /** Reads everything again and shows a list: the one last used, unless told which. */
+  async function loadList(view: Section = section): Promise<void> {
     const [{ data, error }] = await Promise.all([
       supabase.from('hire_products').select(PRODUCT_LIST_COLUMNS).order('sort_order').order('title'),
       fetchCategories(),
@@ -245,7 +262,17 @@ function start(admin: Admin): void {
     renderFilter();
     renderProducts();
     renderCategories();
-    admin.show('list');
+    section = view;
+    admin.show(view);
+  }
+
+  route = async (hash: string): Promise<void> => {
+    if (hash === '#import-export') {
+      plan = null;
+      admin.show('sheets');
+      return;
+    }
+    await loadList(hash === '#categories' ? 'categories' : 'list');
   };
 
   function renderFilter(): void {
@@ -529,7 +556,7 @@ function start(admin: Admin): void {
 
   scope.querySelectorAll<HTMLButtonElement>('[data-action="back"]').forEach((button) => {
     button.addEventListener('click', () => {
-      if (leaveEditor()) void run(loadList);
+      if (leaveEditor()) void run(() => loadList());
     });
   });
 
@@ -567,6 +594,7 @@ function start(admin: Admin): void {
     dirty.value = false;
 
     refreshCategoryState();
+    section = 'categories';
     admin.show('category');
     categoryField<HTMLInputElement>('name').focus();
   }
@@ -931,6 +959,7 @@ function start(admin: Admin): void {
     dirty.value = false;
 
     refreshProductState();
+    section = 'list';
     admin.show('product');
     productField<HTMLInputElement>('title').focus();
   }
@@ -1154,7 +1183,6 @@ function start(admin: Admin): void {
     sheetFile.click();
   }
 
-  q('[data-action="sheets"]').addEventListener('click', () => admin.show('sheets'));
   for (const kind of ['products', 'categories'] as SheetKind[]) {
     q(`[data-action="export-${kind}"]`).addEventListener('click', () => void run(() => exportSheet(kind)));
     q(`[data-action="import-${kind}"]`).addEventListener('click', () => chooseImport(kind));
@@ -1306,7 +1334,7 @@ function start(admin: Admin): void {
     if (saveError) throw saveError;
 
     plan = null;
-    await loadList();
+    await loadList(kind === 'products' ? 'list' : 'categories');
     if (kind === 'products') {
       filterSelect.value = '';
       statusSelect.value = 'draft';

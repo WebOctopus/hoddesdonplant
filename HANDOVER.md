@@ -16,7 +16,11 @@ Written 10 December 2026, updated 11 December 2026 (spreadsheet import and bulk 
   to `/api/enquiry`, which emails them through Resend (email only, no CRM,
   nothing stored), then sends the customer a branded confirmation that
   repeats nothing they typed (see README, "Enquiry emails").
-- Private editor, one sign-in for both parts:
+- Private editor, one sign-in for every part, with a menu down the left
+  (Hire catalogue: Equipment, Categories, Import and export; Photos: Photo
+  library, Match by file name; Blog: Articles, Write an article). Each item
+  has its own address, so reload and Back work; on phones the menu is behind
+  a Menu button. List rows show the name and its details on one line.
   - /admin: equipment. Categories (name, summary, introduction, picture,
     position, draft or published, Google settings) and equipment (category,
     make and model, summary, formatted description, specifications table,
@@ -81,6 +85,11 @@ Written 10 December 2026, updated 11 December 2026 (spreadsheet import and bulk 
   address messages, equipment in a draft category being flagged as hidden,
   refusing to delete a category that still has equipment, the unsaved-changes
   warning, and saving a blog draft. Desktop and phone widths were checked.
+  After the left-hand menu was added (14 December) every suite was rerun and
+  extended: 38 checks in the main run, plus 18 for the menu itself (each item
+  opens the right view at its own address, Back, Forward and reload, the
+  unsaved-changes question on a menu link, folding groups, the phone Menu
+  button, the menu hidden when signed out, and rows on one line).
 - The spreadsheet import was checked the same way (45 browser checks, plus 67
   checks of the import rules on their own): an export re-imported changes
   nothing; a file with a problem row saves nothing and names every problem;
