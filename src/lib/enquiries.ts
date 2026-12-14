@@ -50,7 +50,9 @@ function field(data: FormData, key: string, max: number, singleLine = true): str
 
 export function parseSubmission(data: FormData): ParseResult {
   // Honeypot: a field people cannot see. Anything in it means a bot filled the form.
-  if (field(data, 'company-website', 200)) return { ok: false, reason: 'spam', detail: 'honeypot filled' };
+  // Its name must not look like anything a browser autofills (company, website,
+  // url, address and so on), or a real visitor using autofill is taken for a bot.
+  if (field(data, 'leave-blank', 200)) return { ok: false, reason: 'spam', detail: 'honeypot filled' };
 
   const kindRaw = field(data, 'form', 20);
   if (kindRaw !== 'enquiry' && kindRaw !== 'booking') return { ok: false, reason: 'invalid', detail: 'unknown form' };

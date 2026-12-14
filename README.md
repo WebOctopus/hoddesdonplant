@@ -79,7 +79,12 @@ Three environment variables, in Netlify and in `.env` for local testing:
 If any of the three is missing, or Resend refuses the email, the visitor is
 sent to `/enquiry-not-sent`, which asks them to call instead, and the reason is
 written to the Netlify function log. Spam protection is a hidden honeypot field
-and length limits. There is no CAPTCHA.
+(`leave-blank`) and length limits. There is no CAPTCHA. The function log also
+records every outcome: "Enquiry sent through Resend, id …" for a sent email, and
+"Enquiry dropped as spam" when the hidden field was filled. The honeypot's name
+must not look like anything a browser autofills (company, website, address and
+so on): an earlier name, `company-website`, could be filled in by Chrome's
+autofill, which silently dropped a real enquiry.
 
 ## The launch switch
 

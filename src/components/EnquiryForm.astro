@@ -13,7 +13,7 @@ const { subject } = Astro.props;
   <input type="hidden" name="form" value="enquiry" />
   {subject && <input type="hidden" name="subject" value={subject} />}
   <p class="visually-hidden">
-    <label>Leave this field empty <input name="company-website" tabindex="-1" autocomplete="off" /></label>
+    <label>Leave this field empty <input name="leave-blank" tabindex="-1" autocomplete="off" /></label>
   </p>
   <div class="field">
     <label for="enquiry-name">Your name</label>

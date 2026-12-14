@@ -25,7 +25,10 @@ export const POST: APIRoute = async ({ request }) => {
   const parsed = parseSubmission(data);
   if (!parsed.ok) {
     // A bot that filled the hidden field is told it worked, so it does not retry.
-    if (parsed.reason === 'spam') return redirect('/thanks');
+    if (parsed.reason === 'spam') {
+      console.warn('Enquiry dropped as spam: the hidden field was filled in.');
+      return redirect('/thanks');
+    }
     console.warn(`Enquiry rejected: ${parsed.detail}`);
     return redirect('/enquiry-not-sent');
   }
@@ -49,6 +52,8 @@ export const POST: APIRoute = async ({ request }) => {
     return redirect('/enquiry-not-sent');
   }
 
+  // The Resend ID finds the email in Resend's logs. No personal details are logged.
+  console.info(`Enquiry sent through Resend, id ${result.id ?? 'not returned'}.`);
   return redirect('/thanks');
 };
 
