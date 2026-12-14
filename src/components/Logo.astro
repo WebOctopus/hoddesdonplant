@@ -1,8 +1,7 @@
 ---
-// PLACEHOLDER LOGO. A plain text wordmark built from the brand tokens.
-// When the real logo is ready, replace the markup below with the SVG (inline
-// is best, so it stays sharp and needs no extra request) and keep the same
-// `variant` prop so the header and footer both still work.
+// The client's logo (03, text only), made from the PNGs supplied on 14 Dec 2026:
+// public/brand/logo-blue.png for light backgrounds, logo-white.png for dark ones.
+// The originals and the script notes are in brand/ (not published).
 import { site } from '../config/site';
 
 interface Props {
@@ -11,39 +10,21 @@ interface Props {
 }
 
 const { variant = 'dark' } = Astro.props;
+const src = variant === 'light' ? '/brand/logo-white.png' : '/brand/logo-blue.png';
 ---
 
-<span class={`logo logo--${variant}`} aria-label={site.name} role="img">
-  <span class="logo__top" aria-hidden="true">Hoddesdon</span>
-  <span class="logo__bottom" aria-hidden="true">Plant Hire</span>
-</span>
+<img class="logo" src={src} width="569" height="168" alt={site.name} decoding="async" />
 
 <style>
   .logo {
-    display: inline-grid;
-    gap: 0.2rem;
-    font-family: var(--font-display);
-    font-weight: var(--display-weight);
-    line-height: 1;
-    text-transform: uppercase;
+    display: block;
+    width: auto;
+    height: 2.9rem;
   }
 
-  .logo__top {
-    font-size: 1.35rem;
-    letter-spacing: -0.01em;
-    color: var(--dark);
-  }
-
-  .logo__bottom {
-    justify-self: start;
-    padding: 0.2rem 0.45rem;
-    background: var(--accent);
-    color: var(--accent-ink);
-    font-size: 0.8rem;
-    letter-spacing: 0.08em;
-  }
-
-  .logo--light .logo__top {
-    color: var(--paper);
+  @media (min-width: 48rem) {
+    .logo {
+      height: 3.4rem;
+    }
   }
 </style>

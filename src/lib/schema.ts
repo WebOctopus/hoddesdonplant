@@ -14,6 +14,8 @@ export function businessSchema(): Json {
     name: site.name,
     description: site.description,
     url: site.url,
+    logo: `${site.url}/brand/logo-square.png`,
+    image: `${site.url}/brand/logo-square.png`,
     telephone: site.contact.phoneHref,
     ...(site.contact.email ? { email: site.contact.email } : {}),
     ...(site.establishedYear ? { foundingDate: String(site.establishedYear) } : {}),

@@ -1,16 +1,17 @@
 /* BRAND TOKENS
    This is the only file that needs to change when the logo and branding land.
 
-   The values below are PROVISIONAL. They follow logo concept 03 (navy and
-   orange, Montserrat and Inter), which is the recommended direction but has not
-   been chosen by the client yet.
+   The logo arrived on 14 Dec 2026 (royal blue, #003687; see
+   src/components/Logo.astro). The colours below are still the PROVISIONAL navy
+   and orange chosen before it, and have not been matched to the logo yet.
 
    To rebrand:
    1. Change the colours in the first block.
    2. If the fonts change, install the new @fontsource packages, update the two
       imports at the top of src/layouts/Base.astro, and change the two
       font-family values here.
-   3. Replace src/components/Logo.astro and public/favicon.svg with the real logo.
+   3. The logo and favicons are done: src/components/Logo.astro, public/brand/,
+      public/favicon.ico, public/apple-touch-icon.png, public/icon-*.png.
 
    Contrast: text on the accent colour must use --accent-ink. With the
    provisional orange, navy text passes accessibility checks (about 6:1) and
