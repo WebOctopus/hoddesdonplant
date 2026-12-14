@@ -503,6 +503,63 @@ a:hover {
   color: var(--dark);
 }
 
+/* Home hero with the photo. Phones: the photo is a band above the text, so the
+   heading never sits over the sky. Wider screens: the photo fills the hero and a
+   deep blue fade, tied to the text column, keeps the text readable while the
+   excavator on the right stays clear. */
+.hero--photo {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.hero__media img {
+  display: block;
+  width: 100%;
+  height: clamp(12rem, 52vw, 20rem);
+  object-fit: cover;
+  object-position: 78% 45%;
+}
+
+@media (min-width: 56rem) {
+  .hero__media {
+    position: absolute;
+    inset: 0;
+    z-index: -2;
+  }
+
+  .hero__media img {
+    height: 100%;
+    object-position: 75% 40%;
+  }
+
+  .hero--photo .hero__inner {
+    position: relative;
+    padding-block: clamp(4.5rem, 9vw, 7.5rem);
+  }
+
+  /* Solid behind the text (up to 40rem from its left edge), then fading out over 14rem. */
+  .hero--photo .hero__inner::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    top: 0;
+    bottom: 0;
+    left: -100vw;
+    right: calc(100% - var(--gutter) - 54rem);
+    background: linear-gradient(
+      90deg,
+      rgb(5 40 92 / 0.94) 0,
+      rgb(5 40 92 / 0.9) calc(100% - 14rem),
+      rgb(5 40 92 / 0) 100%
+    );
+  }
+
+  .hero--photo .hero__inner > * {
+    max-width: 40rem;
+  }
+}
+
 .eyebrow {
   font-size: var(--step--1);
   font-weight: 700;

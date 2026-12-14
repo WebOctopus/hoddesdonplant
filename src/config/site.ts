@@ -29,7 +29,7 @@ export const site = {
 
   // TODO: confirm the year with the client (the other agency's quote said 1972,
   // Companies House shows the company formed in 1976). Leave null until confirmed.
-  establishedYear: null as number | null,
+  establishedYear: 1976 as number | null, // from the logo and brand guidelines (EST. 1976)
 
   contact: {
     phoneDisplay: '01992 443161',

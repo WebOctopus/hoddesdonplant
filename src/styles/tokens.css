@@ -1,9 +1,10 @@
 /* BRAND TOKENS
    This is the only file that needs to change when the logo and branding land.
 
-   The logo arrived on 14 Dec 2026 (royal blue, #003687; see
-   src/components/Logo.astro). The colours below are still the PROVISIONAL navy
-   and orange chosen before it, and have not been matched to the logo yet.
+   Brand guidelines (brand/originals/05_..._Brand_Guidelines.pdf, Dec 2026):
+   brand blue #084397 and white. The logo and favicons use that blue. The dark
+   colour below is a deeper shade of it, and the orange is an extra accent the
+   client chose to keep alongside the brand colours (14 Dec 2026).
 
    To rebrand:
    1. Change the colours in the first block.
@@ -13,13 +14,15 @@
    3. The logo and favicons are done: src/components/Logo.astro, public/brand/,
       public/favicon.ico, public/apple-touch-icon.png, public/icon-*.png.
 
-   Contrast: text on the accent colour must use --accent-ink. With the
-   provisional orange, navy text passes accessibility checks (about 6:1) and
-   white text does not (about 2.9:1). Re-check if the accent changes. */
+   Contrast: text on the accent colour must use --accent-ink. On the orange,
+   navy text passes accessibility checks (about 6:1) and white text does not
+   (about 2.9:1). White on --dark is 14:1, light orange on --dark 8:1, and an
+   orange button against --dark 5:1. Re-check if any of these change. */
 
 :root {
   /* Brand colours */
-  --dark: #0c1b2a; /* header bar, footer, dark sections, headings */
+  --brand: #084397; /* the brand blue from the guidelines */
+  --dark: #05285c; /* deep brand blue: top bar, footer, hero, dark sections, headings */
   --accent: #ff6b00; /* buttons and highlights */
   --accent-ink: #0c1b2a; /* text and icons that sit on the accent colour */
   --accent-soft: #ffb37a; /* links and highlights on dark backgrounds */
@@ -27,7 +30,7 @@
   /* Neutrals */
   --ink: #16202b; /* body text */
   --paper: #fff;
-  --tint: #f2f4f6; /* pale section background */
+  --tint: #eef3fa; /* pale blue section background */
   --muted: #55606c; /* secondary text */
   --line: #d7dce1; /* borders and rules */
 
