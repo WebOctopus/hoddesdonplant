@@ -1,0 +1,50 @@
+---
+// A piece of equipment's PDF technical sheet, on its page under the
+// specifications: what it is, its size, and buttons to view it in the browser or
+// download it. The file is served by Supabase Storage (bucket hire-documents).
+import type { TechSheet } from '../lib/catalogue';
+
+interface Props {
+  sheet: TechSheet;
+  /** The equipment's name, for the wording and the buttons' accessible names. */
+  equipment: string;
+}
+
+const { sheet, equipment } = Astro.props;
+
+function formatSize(bytes: number): string {
+  if (!bytes) return '';
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1).replace(/\.0$/, '')} MB`;
+}
+
+const size = formatSize(sheet.size);
+const meta = ['PDF', size].filter(Boolean).join(', ');
+// The uploaded file's own name is used only when it is downloaded, not shown here.
+---
+
+<div class="stack tech-sheet-section">
+  <h2>Technical sheet</h2>
+  <div class="tech-sheet">
+    <svg class="tech-sheet__icon" viewBox="0 0 48 60" width="48" height="60" aria-hidden="true" focusable="false">
+      <path d="M4 2h28l14 14v40a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z" fill="#fff" stroke="currentColor" stroke-width="3"></path>
+      <path d="M31 2v15h15" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"></path>
+      <rect x="0" y="32" width="36" height="16" rx="2" class="tech-sheet__tag"></rect>
+      <text x="18" y="44.5" text-anchor="middle" class="tech-sheet__tag-text">PDF</text>
+    </svg>
+    <div class="tech-sheet__text">
+      <p class="tech-sheet__name">Download the PDF</p>
+      <p class="small muted">
+        The full technical details for the {equipment}, to view or download. {meta}.
+      </p>
+    </div>
+    <div class="tech-sheet__actions">
+      <a class="btn btn--ghost" href={sheet.url} target="_blank" rel="noopener">
+        View<span class="visually-hidden"> the {equipment} technical sheet ({meta}, opens in a new tab)</span>
+      </a>
+      <a class="btn" href={sheet.downloadUrl} download={sheet.name}>
+        Download<span class="visually-hidden"> the {equipment} technical sheet ({meta})</span>
+      </a>
+    </div>
+  </div>
+</div>

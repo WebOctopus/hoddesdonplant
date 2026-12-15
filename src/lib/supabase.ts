@@ -18,3 +18,13 @@ export function getSupabase(): SupabaseClient | null {
   });
   return client;
 }
+
+/**
+ * The public address of a file in a public storage bucket, or null if Supabase
+ * is not connected. Paths are checked by the database (for example
+ * hire_products.datasheet_path), so they need no further encoding here.
+ */
+export function publicFileUrl(bucket: string, path: string): string | null {
+  if (!url) return null;
+  return `${url.replace(/\/+$/, '')}/storage/v1/object/public/${bucket}/${path}`;
+}

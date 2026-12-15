@@ -16,10 +16,15 @@ import {
 } from './admin-core';
 import {
   CATEGORY_COLUMNS,
+  DATASHEET_BUCKET,
   LIMIT,
   PRODUCT_COLUMNS,
   PRODUCT_LIST_COLUMNS,
+  checkPdf,
+  pdfName,
+  pdfSlug,
   type CategoryRow,
+  type Datasheet,
   type Photo,
   type ProductListRow,
   type ProductRow,
@@ -122,6 +127,13 @@ function start(admin: Admin): void {
   const photosFile = q<HTMLInputElement>('[data-file="photos"]');
   const specTemplate = q<HTMLTemplateElement>('[data-spec-template]');
   const photoTemplate = q<HTMLTemplateElement>('[data-photo-template]');
+  const datasheetEl = q('[data-datasheet]');
+  const datasheetEmpty = q('[data-datasheet-empty]');
+  const datasheetLink = q<HTMLAnchorElement>('[data-datasheet-link]');
+  const datasheetMeta = q('[data-datasheet-meta]');
+  const datasheetFile = q<HTMLInputElement>('[data-file="datasheet"]');
+  const datasheetAdd = q<HTMLButtonElement>('[data-action="add-datasheet"]');
+  const datasheetRemove = q<HTMLButtonElement>('[data-action="remove-datasheet"]');
 
   const categoryField = <T extends HTMLInputElement | HTMLTextAreaElement>(name: string) =>
     categoryForm.elements.namedItem(name) as T;
@@ -137,6 +149,10 @@ function start(admin: Admin): void {
   let categoryImage: string | null = null;
   let specs: Spec[] = [];
   let photos: Photo[] = [];
+  // The PDF technical sheet shown in the form. Saved only when the equipment is saved.
+  let datasheet: Datasheet | null = null;
+  // A PDF uploaded in this visit to the form but not saved yet, so it can be tidied away.
+  let unsavedUpload: string | null = null;
   let filling = false;
   let slugTouched = false;
   let description: RichText | null = null;
@@ -848,6 +864,91 @@ function start(admin: Admin): void {
     });
   });
 
+  // ---------- technical sheet (PDF) ----------
+  // Uploaded straight away to the hire-documents bucket, in a folder named after
+  // the editor (SG-20261215-01), under a new name every time, so a file is never
+  // overwritten. The equipment only points at it once it is saved. A replaced or
+  // removed PDF is deleted from storage after the save; one uploaded and then
+  // abandoned in the same visit is deleted straight away.
+
+  function formatBytes(bytes: number): string {
+    if (!bytes) return '';
+    if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1).replace(/\.0$/, '')} MB`;
+  }
+
+  function datasheetUrl(path: string): string {
+    return supabase.storage.from(DATASHEET_BUCKET).getPublicUrl(path).data.publicUrl;
+  }
+
+  function renderDatasheet(): void {
+    datasheetEl.hidden = !datasheet;
+    datasheetEmpty.hidden = Boolean(datasheet);
+    datasheetRemove.hidden = !datasheet;
+    datasheetAdd.textContent = datasheet ? 'Replace the PDF' : 'Upload a PDF';
+    if (datasheet) {
+      datasheetLink.href = datasheetUrl(datasheet.path);
+      datasheetLink.textContent = datasheet.name;
+      datasheetMeta.textContent = ['PDF', formatBytes(datasheet.size)].filter(Boolean).join(', ');
+    } else {
+      datasheetLink.removeAttribute('href');
+      datasheetLink.textContent = '';
+      datasheetMeta.textContent = '';
+    }
+  }
+
+  async function removeDatasheetFile(path: string): Promise<void> {
+    const { error } = await supabase.storage.from(DATASHEET_BUCKET).remove([path]);
+    // Not worth troubling the editor about: the file is unused either way.
+    if (error) console.warn('An old technical sheet could not be removed from storage.', error.message);
+  }
+
+  async function discardUnsavedUpload(): Promise<void> {
+    const path = unsavedUpload;
+    unsavedUpload = null;
+    if (path) await removeDatasheetFile(path);
+  }
+
+  datasheetAdd.addEventListener('click', () => datasheetFile.click());
+
+  datasheetFile.addEventListener('change', () => {
+    const file = datasheetFile.files?.[0];
+    datasheetFile.value = '';
+    if (!file) return;
+    void run(async () => {
+      const problem = await checkPdf(file);
+      if (problem) throw new Problem(problem);
+      const userId = admin.session()?.user.id;
+      if (!userId) throw new Problem('Your sign-in has expired. Sign in again, then upload the PDF.');
+      const path = `${userId}/${Date.now().toString(36)}-${pdfSlug(file.name)}.pdf`;
+      const { error } = await supabase.storage.from(DATASHEET_BUCKET).upload(path, file, {
+        contentType: 'application/pdf',
+        cacheControl: '31536000',
+        upsert: false,
+      });
+      if (error) throw error;
+      await discardUnsavedUpload();
+      unsavedUpload = path;
+      datasheet = { path, name: pdfName(file.name), size: file.size };
+      renderDatasheet();
+      markDirty();
+      notify(
+        currentProduct?.status === 'published'
+          ? 'PDF uploaded. Press Publish to put it on the website.'
+          : 'PDF uploaded. Save to keep it.',
+      );
+    });
+  });
+
+  datasheetRemove.addEventListener('click', () => {
+    if (!datasheet) return;
+    void discardUnsavedUpload();
+    datasheet = null;
+    renderDatasheet();
+    markDirty();
+    notify('Technical sheet removed. Save to confirm.');
+  });
+
   // ---------- choose from the shared library ----------
 
   const picker = q<HTMLDialogElement>('[data-picker]');
@@ -959,8 +1060,14 @@ function start(admin: Admin): void {
     productField<HTMLTextAreaElement>('suited_for').value = (row?.suited_for ?? []).join('\n');
     specs = (Array.isArray(row?.specs) ? row!.specs : []).map((s) => ({ label: s.label ?? '', value: s.value ?? '' }));
     photos = (Array.isArray(row?.images) ? row!.images : []).map((p) => ({ url: p.url, alt: p.alt ?? '' }));
+    void discardUnsavedUpload();
+    datasheet =
+      row?.datasheet_path && row.datasheet_name
+        ? { path: row.datasheet_path, name: row.datasheet_name, size: row.datasheet_size ?? 0 }
+        : null;
     renderSpecs();
     renderPhotos();
+    renderDatasheet();
     description.setHtml(row?.description_html ?? '');
     filling = false;
     dirty.value = false;
@@ -1087,6 +1194,9 @@ function start(admin: Admin): void {
       specs: readSpecs(),
       suited_for: readSuited(),
       images: photos.map((p) => ({ url: p.url, alt: p.alt.trim() })),
+      datasheet_path: datasheet?.path ?? null,
+      datasheet_name: datasheet?.name ?? null,
+      datasheet_size: datasheet?.size ?? null,
       price_from: orNull(productField<HTMLInputElement>('price_from').value),
       featured: productField<HTMLInputElement>('featured').checked,
       sort_order: wholeNumber(productField<HTMLInputElement>('sort_order')),
@@ -1101,7 +1211,10 @@ function start(admin: Admin): void {
     const { data, error } = await request;
     if (error) throw error;
 
+    const replacedSheet = currentProduct?.datasheet_path ?? null;
     currentProduct = data as ProductRow;
+    unsavedUpload = null;
+    if (replacedSheet && replacedSheet !== currentProduct.datasheet_path) void removeDatasheetFile(replacedSheet);
     slugInput.value = currentProduct.slug;
     slugTouched = true;
     dirty.value = false;
@@ -1128,9 +1241,12 @@ function start(admin: Admin): void {
     const id = currentProduct.id;
     void run(async () => {
       refreshProductState();
+      const sheetPath = currentProduct?.datasheet_path ?? null;
       const { error } = await supabase.from('hire_products').delete().eq('id', id);
       if (error) throw error;
       dirty.value = false;
+      if (sheetPath) void removeDatasheetFile(sheetPath);
+      void discardUnsavedUpload();
       await loadList();
       notify('Equipment deleted.');
     }, PRODUCT_MESSAGES);

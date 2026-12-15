@@ -1,4 +1,4 @@
-import { getSupabase, supabaseConfigured } from './supabase';
+import { getSupabase, publicFileUrl, supabaseConfigured } from './supabase';
 import { cleanHtml } from './html';
 import { seedCategories, seedProducts } from '../data/seed';
 
@@ -31,6 +31,18 @@ export interface ProductImage {
   alt: string;
 }
 
+/** A PDF technical sheet for a piece of equipment (SG-20261215-01). */
+export interface TechSheet {
+  /** Opens the PDF in the browser. */
+  url: string;
+  /** The same file, sent as a download with its own name. */
+  downloadUrl: string;
+  /** The file name, for example "Kubota U10 technical sheet.pdf". */
+  name: string;
+  /** In bytes. */
+  size: number;
+}
+
 export interface HireProduct {
   id: string;
   slug: string;
@@ -43,6 +55,8 @@ export interface HireProduct {
   specs: Spec[];
   suited_for: string[];
   images: ProductImage[];
+  /** The PDF technical sheet, if one has been added. Only read on the equipment's own page. */
+  datasheet?: TechSheet | null;
   /** Free text such as "From £85 a day". Shown only when set. */
   price_from: string | null;
   featured: boolean;
@@ -59,7 +73,24 @@ export interface HireProduct {
 const CATEGORY_COLUMNS = 'id, slug, name, summary, intro, image_url, image_alt, sort_order, seo_title, seo_description';
 const PRODUCT_LIST_COLUMNS =
   'id, slug, category_id, title, make, model, summary, specs, suited_for, images, price_from, featured, sort_order, updated_at';
-const PRODUCT_COLUMNS = `${PRODUCT_LIST_COLUMNS}, description_html, seo_title, seo_description`;
+const PRODUCT_COLUMNS = `${PRODUCT_LIST_COLUMNS}, description_html, seo_title, seo_description, datasheet_path, datasheet_name, datasheet_size`;
+
+const DATASHEET_PATH = /^[0-9a-f-]{36}\/[a-z0-9][a-z0-9-]{0,100}\.pdf$/;
+
+function asTechSheet(row: Row): TechSheet | null {
+  const path = row.datasheet_path;
+  const name = row.datasheet_name;
+  const size = Number(row.datasheet_size);
+  if (typeof path !== 'string' || !DATASHEET_PATH.test(path) || typeof name !== 'string' || !name.trim()) return null;
+  const url = publicFileUrl('hire-documents', path);
+  if (!url) return null;
+  return {
+    url,
+    downloadUrl: `${url}?download=${encodeURIComponent(name.trim())}`,
+    name: name.trim(),
+    size: Number.isFinite(size) && size > 0 ? size : 0,
+  };
+}
 
 export const usingExampleData = !supabaseConfigured;
 
@@ -97,6 +128,7 @@ function toProduct(row: Row, categories: HireCategory[]): HireProduct {
     specs: asSpecs(row.specs),
     suited_for: asStrings(row.suited_for),
     images: asImages(row.images),
+    datasheet: asTechSheet(row),
     price_from: (row.price_from as string | null) ?? null,
     featured: Boolean(row.featured),
     sort_order: Number(row.sort_order ?? 0),

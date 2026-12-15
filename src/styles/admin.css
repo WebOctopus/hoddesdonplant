@@ -1173,3 +1173,41 @@
 .admin__status-help dd {
   margin: 0;
 }
+
+/* ---------- technical sheet (PDF) in the equipment editor ---------- */
+
+.admin__doc {
+  display: flex;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--brand);
+  border-radius: 6px;
+  background: var(--tint);
+}
+
+.admin__doc-icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 4px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 0.75rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.admin__doc-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.admin__doc-text a {
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}

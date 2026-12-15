@@ -701,6 +701,64 @@ a:hover {
   border: 1px dashed var(--line);
 }
 
+/* The PDF technical sheet on an equipment page (TechSheet.astro). */
+.tech-sheet {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 1rem 1.25rem;
+  padding: 1.25rem;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--brand);
+  border-radius: var(--radius);
+  background: var(--tint);
+}
+
+.tech-sheet__icon {
+  color: var(--brand);
+  flex: none;
+}
+
+.tech-sheet__tag {
+  fill: var(--accent);
+}
+
+.tech-sheet__tag-text {
+  fill: var(--accent-ink);
+  font-family: var(--font-body);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+}
+
+.tech-sheet__name {
+  margin: 0 0 0.2rem;
+  font-weight: 700;
+  color: var(--dark);
+  overflow-wrap: anywhere;
+}
+
+.tech-sheet__text .small {
+  margin: 0;
+}
+
+.tech-sheet__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 40rem) {
+  .tech-sheet {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .tech-sheet__actions {
+    grid-column: auto;
+  }
+}
+
 .panel {
   padding: clamp(1.25rem, 3vw, 2rem);
   border: 1px solid var(--line);

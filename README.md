@@ -43,6 +43,7 @@ the tokens, so it should not need touching for a rebrand.
 | Contact details, hours, launch switch, navigation | `src/config/site.ts` | Edit once, used everywhere. Empty values are hidden on the site |
 | Town pages | `src/data/areas.ts` | One entry per page at `/areas/<slug>`. Added to the footer and sitemap automatically |
 | Hire catalogue | `src/lib/catalogue.ts`, `src/pages/hire/` | Categories and equipment from Supabase, rendered on demand |
+| Technical sheets | `src/components/TechSheet.astro`, the "Technical sheet" section of the equipment editor | One PDF per piece of equipment, in the public `hire-documents` bucket (PDFs only, up to 20 MB). Shown under the specifications with View and Download buttons. A replaced or removed PDF is deleted from storage when the equipment is saved |
 | Example equipment | `src/data/seed.ts` | Only used while Supabase is not connected |
 | Enquiry form | `src/components/EnquiryForm.astro` | Posts to `/api/enquiry` |
 | Booking request form | `src/components/BookingForm.astro` | Posts to `/api/enquiry`. A request, not a live booking |

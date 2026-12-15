@@ -375,6 +375,29 @@ const host = new URL(site.url).host;
             <button class="btn btn--ghost btn--small" type="button" data-action="choose-library">Choose from library</button>
           </div>
         </fieldset>
+
+        <fieldset class="field stack">
+          <legend class="admin__label">
+            Technical sheet{' '}
+            <span class="hint">
+              A PDF that explains how the machine works. Visitors can view or download it on the equipment's page. One
+              per machine, up to 20 MB.
+            </span>
+          </legend>
+          <p class="muted small" data-datasheet-empty>No technical sheet yet.</p>
+          <div class="admin__doc" data-datasheet hidden>
+            <span class="admin__doc-icon" aria-hidden="true">PDF</span>
+            <span class="admin__doc-text">
+              <a data-datasheet-link target="_blank" rel="noopener"></a>
+              <span class="small muted" data-datasheet-meta></span>
+            </span>
+          </div>
+          <input type="file" accept="application/pdf,.pdf" data-file="datasheet" hidden />
+          <div class="btn-row">
+            <button class="btn btn--ghost btn--small" type="button" data-action="add-datasheet">Upload a PDF</button>
+            <button class="btn btn--ghost btn--small" type="button" data-action="remove-datasheet" hidden>Remove the PDF</button>
+          </div>
+        </fieldset>
       </div>
 
       <aside class="admin__side stack">

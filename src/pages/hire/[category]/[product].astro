@@ -3,6 +3,7 @@ import Base from '../../../layouts/Base.astro';
 import PageHero from '../../../components/PageHero.astro';
 import ProductCard from '../../../components/ProductCard.astro';
 import BookingForm from '../../../components/BookingForm.astro';
+import TechSheet from '../../../components/TechSheet.astro';
 import { site } from '../../../config/site';
 import { getProduct, listProducts, makeAndModel, productPath } from '../../../lib/catalogue';
 import { setContentCacheHeaders } from '../../../lib/cache';
@@ -97,6 +98,8 @@ const crumbs = product
                 </table>
               </div>
             )}
+
+            {product.datasheet && <TechSheet sheet={product.datasheet} equipment={product.title} />}
 
             {product.suited_for.length > 0 && (
               <div class="stack">
