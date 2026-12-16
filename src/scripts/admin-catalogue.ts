@@ -18,6 +18,8 @@ export interface CategoryRow {
   seo_title: string | null;
   seo_description: string | null;
   updated_at: string | null;
+  /** The main category this subcategory is in. Empty for a main category (SG-20261216-01). */
+  parent_id: string | null;
 }
 
 export interface Spec {
@@ -61,7 +63,7 @@ export type ProductListRow = Pick<
 >;
 
 export const CATEGORY_COLUMNS =
-  'id, slug, name, summary, intro, image_url, image_alt, sort_order, status, seo_title, seo_description, updated_at';
+  'id, slug, name, summary, intro, image_url, image_alt, sort_order, status, seo_title, seo_description, updated_at, parent_id';
 export const PRODUCT_LIST_COLUMNS = 'id, category_id, slug, title, make, model, status, featured, sort_order, updated_at';
 export const PRODUCT_COLUMNS =
   'id, category_id, slug, title, make, model, summary, description_html, specs, suited_for, images, datasheet_path, datasheet_name, datasheet_size, price_from, featured, sort_order, status, seo_title, seo_description, updated_at';

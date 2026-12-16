@@ -5,7 +5,7 @@ import ProductCard from '../components/ProductCard.astro';
 import CtaBand from '../components/CtaBand.astro';
 import { site, mapsUrl } from '../config/site';
 import { areas } from '../data/areas';
-import { listCategories, listProducts } from '../lib/catalogue';
+import { categoryTree, listCategories, listProducts } from '../lib/catalogue';
 import { setContentCacheHeaders } from '../lib/cache';
 
 // Rendered on demand so the categories and featured equipment are always current.
@@ -50,7 +50,7 @@ setContentCacheHeaders(Astro.response.headers);
         </p>
       </div>
       <ul class="card-grid">
-        {categories.map((c) => <li><CategoryCard category={c} /></li>)}
+        {categoryTree(categories).map((g) => <li><CategoryCard category={g.category} subcategories={g.children} /></li>)}
       </ul>
     </div>
   </section>

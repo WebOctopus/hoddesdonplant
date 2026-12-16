@@ -351,7 +351,7 @@ a:hover {
   color: var(--dark);
 }
 
-.site-nav ul {
+.site-nav > ul {
   display: flex;
   align-items: center;
   gap: clamp(0.9rem, 1.6vw, 1.75rem);
@@ -360,7 +360,7 @@ a:hover {
   margin: 0;
 }
 
-.site-nav a:not(.btn) {
+.site-nav > ul > li > a:not(.btn) {
   font-size: var(--step--1);
   font-weight: 600;
   text-decoration: none;
@@ -368,9 +368,154 @@ a:hover {
   border-bottom: 3px solid transparent;
 }
 
-.site-nav a:not(.btn):hover,
-.site-nav a[aria-current='page']:not(.btn) {
+.site-nav > ul > li > a:not(.btn):hover,
+.site-nav > ul > li > a[aria-current='page']:not(.btn) {
   border-bottom-color: var(--accent);
+}
+
+/* The menu under "Hire equipment": a column for each main category. */
+
+.has-mega {
+  display: flex;
+  align-items: center;
+  gap: 0.15rem;
+}
+
+.mega-toggle {
+  display: inline-grid;
+  place-items: center;
+  width: 1.75rem;
+  height: 1.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--dark);
+  cursor: pointer;
+}
+
+.mega-toggle svg {
+  transition: transform 0.15s;
+}
+
+.has-mega[data-open] .mega-toggle svg {
+  transform: rotate(180deg);
+}
+
+.mega ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.mega a {
+  text-decoration: none;
+}
+
+.mega__title {
+  margin: 0 0 0.6rem;
+  font-family: var(--font-display);
+  font-weight: var(--display-weight);
+  font-size: var(--step-0);
+  color: var(--dark);
+}
+
+.mega__col li a {
+  display: block;
+  padding-block: 0.3rem;
+  font-weight: 500;
+}
+
+.mega__title a:hover,
+.mega__col li a:hover,
+.mega__all:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 3px;
+  text-underline-offset: 0.3em;
+}
+
+.mega__phone {
+  font-family: var(--font-display);
+  font-weight: var(--display-weight);
+  font-size: var(--step-1);
+  color: var(--dark);
+}
+
+.mega__all {
+  font-weight: 700;
+}
+
+.mega__all::after {
+  content: ' \2192';
+}
+
+@media (min-width: 60.0625rem) {
+  .mega {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 100%;
+    z-index: 20;
+    border-top: 1px solid var(--line);
+    border-bottom: 4px solid var(--accent);
+    background: var(--paper);
+    box-shadow: 0 1.5rem 2.5rem -1.5rem rgb(5 40 92 / 0.35);
+    visibility: hidden;
+    opacity: 0;
+    /* Stays for a moment after the mouse leaves, so crossing a gap does not shut it. */
+    transition:
+      opacity 0.15s,
+      visibility 0s 0.2s;
+  }
+
+  /* Joins the link to the panel, so the mouse can travel down without leaving. */
+  .mega::before {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 100%;
+    height: 1.35rem;
+  }
+
+  .has-mega[data-open] .mega {
+    visibility: visible;
+    opacity: 1;
+    transition-delay: 0s;
+  }
+
+  @media (hover: hover) {
+    .has-mega:not([data-closed]):hover .mega {
+      visibility: visible;
+      opacity: 1;
+      transition-delay: 0s;
+    }
+  }
+
+  .mega__inner {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(14rem, 18rem);
+    gap: clamp(1.5rem, 4vw, 3.5rem);
+    padding-block: 2rem 2.25rem;
+  }
+
+  .mega__cols {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+    gap: 1.5rem clamp(1.5rem, 3vw, 3rem);
+  }
+
+  .mega__aside {
+    padding: 1.25rem 1.5rem;
+    border-left: 4px solid var(--accent);
+    background: var(--tint);
+    font-size: var(--step--1);
+  }
+
+  .mega__aside > * + * {
+    margin-top: 0.6rem;
+  }
 }
 
 .nav-toggle {
@@ -409,13 +554,13 @@ a:hover {
     display: block;
   }
 
-  .site-nav ul {
+  .site-nav > ul {
     flex-direction: column;
     align-items: stretch;
     gap: 0;
   }
 
-  .site-nav a:not(.btn) {
+  .site-nav > ul > li > a:not(.btn) {
     display: block;
     font-size: var(--step-1);
     font-family: var(--font-display);
@@ -424,8 +569,55 @@ a:hover {
     border-bottom: 1px solid var(--line);
   }
 
-  .site-nav li:last-child {
+  .site-nav > ul > li:last-child {
     margin-top: 1.25rem;
+  }
+
+  /* On a phone the hire menu opens in place, under its link. */
+  .has-mega {
+    flex-wrap: wrap;
+    gap: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .site-nav > ul > .has-mega > a:not(.btn) {
+    flex: 1;
+    border-bottom: 0;
+  }
+
+  .mega-toggle {
+    width: 2.75rem;
+    height: 2.75rem;
+  }
+
+  .mega {
+    display: none;
+    flex-basis: 100%;
+    padding-bottom: 1rem;
+  }
+
+  .has-mega[data-open] .mega {
+    display: block;
+  }
+
+  .mega .wrap {
+    padding-inline: 0;
+  }
+
+  .mega__col + .mega__col {
+    margin-top: 1rem;
+  }
+
+  .mega__title {
+    margin-bottom: 0.25rem;
+  }
+
+  .mega__col li a {
+    padding-block: 0.5rem;
+  }
+
+  .mega__aside {
+    display: none;
   }
 }
 
@@ -1086,6 +1278,81 @@ a:hover {
 
 .section--dark .pill-list a:hover {
   border-color: var(--paper);
+}
+
+/* Tabs: the subcategories of a main category, under the page header. Each tab
+   is a page of its own. On a narrow screen the row scrolls sideways. */
+
+.tabs {
+  border-bottom: 1px solid var(--line);
+  background: var(--paper);
+}
+
+.tabs__list {
+  display: flex;
+  gap: clamp(1rem, 2.5vw, 2rem);
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.tabs__list a {
+  display: block;
+  padding-block: 1rem 0.8rem;
+  border-bottom: 4px solid transparent;
+  font-weight: 600;
+  font-size: var(--step--1);
+  text-decoration: none;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.tabs__list a:hover {
+  color: var(--dark);
+  border-bottom-color: var(--line);
+}
+
+.tabs__list a[aria-current='page'] {
+  color: var(--dark);
+  border-bottom-color: var(--accent);
+}
+
+/* A main category or subcategory heading above its cards. */
+
+.group-head > * + * {
+  margin-top: 0.6rem;
+}
+
+.group-head h2 a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.group-head h2 a:hover {
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+  text-decoration-thickness: 4px;
+  text-underline-offset: 0.2em;
+}
+
+.stack-xl > * + * {
+  margin-top: clamp(3rem, 7vw, 5rem);
+}
+
+.more-link {
+  font-weight: 700;
+}
+
+.more-link::after {
+  content: ' \2192';
+}
+
+.card__meta--list {
+  margin-top: 0.4rem;
+  font-weight: 600;
+  color: var(--dark);
 }
 
 /* Call to action band */

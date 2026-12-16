@@ -52,10 +52,12 @@ function bundleSanitizer() {
   };
 }
 
-// Pages with fixed content (about, contact, areas list, legal) are prerendered.
-// Anything that reads from Supabase (home, hire catalogue, area pages, blog,
-// sitemap.xml, rss.xml) opts out with `export const prerender = false` and is
-// rendered on demand, so an edit in the admin is live without a rebuild.
+// Every public page opts out of prerendering with `export const prerender = false`
+// and is rendered on demand (then cached for a minute at Netlify's edge): the
+// catalogue, blog, sitemap.xml and rss.xml because they read from Supabase, and
+// the fixed pages (about, contact, areas list, legal, 404) because the header menu
+// lists the hire categories. An edit in the admin is live without a rebuild.
+// Only the editor pages under /admin are prerendered.
 export default defineConfig({
   // Provisional: the old domain is being recovered. Change here and in src/config/site.ts.
   site: 'https://hoddesdonplant.co.uk',

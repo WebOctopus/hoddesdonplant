@@ -18,6 +18,14 @@ Written 10 December 2026, updated 11 December 2026 (spreadsheet import and bulk 
   through Resend with a link to the saved enquiry, then sends the customer a
   branded confirmation that repeats nothing they typed (see README,
   "Enquiries: saved, emailed and confirmed").
+- Main categories and subcategories (SG-20261216-01): a main category such as
+  Plant Hire or Tool Hire holds subcategories such as Diggers or Gardening, and
+  the equipment goes in the subcategories. Set with "Main category" on a
+  category in the editor. The website shows a section for each main category on
+  /hire, tabs for the subcategories on their pages, the main category in the
+  breadcrumbs, and a menu of them all under "Hire equipment" in the header.
+  Because every page carries that menu, the fixed pages (about, contact and so
+  on) are now rendered on demand like the rest.
 - Technical sheets: each piece of equipment can have one PDF (up to 20 MB),
   uploaded in the equipment editor and shown on its page under the
   specifications with View and Download buttons (applied as SG-20261215-01).
@@ -176,6 +184,7 @@ Applied:
 | SG-20261211-05 | `20261211133838_photo_library` | Photos library: `hire_media` lists every equipment photo by its original file name (unique, ignoring capitals) so editors share one library and spreadsheet imports can refer to photos by name. Any editor may now delete any equipment photo, not only their own. Tested after applying as a visitor, a signed-in non-editor and an editor. |
 | SG-20261214-01 | `20261214140123_enquiries` | Enquiries: `public.enquiries` for the Enquiries section. Only the server (service_role, through the form handler with `SUPABASE_SECRET_KEY`) adds rows; editors read, set the status and notes, and delete; visitors and other signed-in users get nothing. Rows older than 12 months are deleted when a new one arrives. Dry run passed on 14 December with TEST rows as a visitor, test-a, an editor and the server, then applied the same day; checked afterwards as a visitor, test-a and an editor. Security advisor: nothing new. |
 | SG-20261215-01 | `20261215120004_technical_sheets` | Technical sheets: `hire_products.datasheet_path`, `datasheet_name`, `datasheet_size` (all set or all empty; visitors may read them) and the public `hire-documents` bucket (PDFs only, 20 MB) where editors upload to their own folder and may see and remove any sheet. Dry run passed on 15 December with TEST rows as an editor, test-a and a visitor; applied the same day; checked afterwards, including a visitor reading every column the equipment pages ask for. Security advisor: nothing new. The website code that reads the columns was deployed after it. |
+| SG-20261216-01 | `20261216142407_subcategories` | Subcategories: `hire_categories.parent_id` (the main category a subcategory is in), a trigger that keeps it to two levels (errors `HC001` and `HC002`), and `private.hire_category_is_published()` so visitors see a subcategory, and the equipment in it, only while its main category is published too. Visitors were given USAGE on the `private` schema and EXECUTE on that one function, nothing else there. A main category cannot be deleted while a subcategory of it stays. Dry run passed on 16 December with TEST rows as an editor, test-a and a visitor; applied the same day; checked afterwards as a visitor, test-a and an editor, with both existing categories and all 11 pieces of equipment unchanged. Security advisor: nothing new. The website code that reads the column was deployed after it. |
 
 Their dry runs and rollbacks are in `supabase/dryruns/` and `supabase/rollbacks/`.
 The rollbacks have not been tested.

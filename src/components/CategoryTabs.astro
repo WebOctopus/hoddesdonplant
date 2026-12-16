@@ -1,0 +1,33 @@
+---
+import type { HireCategory } from '../lib/catalogue';
+
+// The subcategories of a main category as a row of tabs. Each tab is a page of
+// its own, so it works without JavaScript and Google can land on any of them.
+interface Props {
+  parent: HireCategory;
+  subcategories: HireCategory[];
+  /** The subcategory being viewed, or null on the main category's own page. */
+  currentId?: string | null;
+}
+
+const { parent, subcategories, currentId = null } = Astro.props;
+---
+
+<nav class="tabs" aria-label={`${parent.name} categories`}>
+  <div class="wrap">
+    <ul class="tabs__list">
+      <li>
+        <a href={`/hire/${parent.slug}`} aria-current={currentId ? undefined : 'page'}>All {parent.name.toLowerCase()}</a>
+      </li>
+      {
+        subcategories.map((c) => (
+          <li>
+            <a href={`/hire/${c.slug}`} aria-current={c.id === currentId ? 'page' : undefined}>
+              {c.name}
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </div>
+</nav>

@@ -1,10 +1,18 @@
 ---
 import Logo from './Logo.astro';
 import { site, mainNav } from '../config/site';
+import { categoryTree, listCategories } from '../lib/catalogue';
 
 const current = Astro.url.pathname.replace(/\.html$/, '').replace(/\/$/, '') || '/';
 const isCurrent = (href: string) => current === href || current.startsWith(`${href}/`);
 const hoursSummary = site.hours.map((h) => `${h.days}: ${h.time}`).join(' · ');
+
+// The menu under "Hire equipment": a column for each main category with its
+// subcategories, then any categories that stand on their own.
+const tree = categoryTree(await listCategories());
+const groups = tree.filter((g) => g.children.length > 0);
+const single = tree.filter((g) => g.children.length === 0).map((g) => g.category);
+const hasMenu = tree.length > 0;
 ---
 
 <div class="topbar">
@@ -29,13 +37,67 @@ const hoursSummary = site.hours.map((h) => `${h.days}: ${h.time}`).join(' · ');
     <nav class="site-nav" id="site-nav" aria-label="Main">
       <ul>
         {
-          mainNav.map((item) => (
-            <li>
-              <a href={item.href} aria-current={isCurrent(item.href) ? 'page' : undefined}>
-                {item.label}
-              </a>
-            </li>
-          ))
+          mainNav.map((item) =>
+            item.href === '/hire' && hasMenu ? (
+              <li class="has-mega" data-mega>
+                <a href={item.href} aria-current={isCurrent(item.href) ? 'page' : undefined}>
+                  {item.label}
+                </a>
+                <button class="mega-toggle" type="button" aria-expanded="false" aria-controls="hire-menu" data-mega-toggle>
+                  <span class="visually-hidden">Hire categories</span>
+                  <svg viewBox="0 0 12 8" width="12" height="8" aria-hidden="true" focusable="false">
+                    <path d="M1 1.5 6 6.5l5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                  </svg>
+                </button>
+                <div class="mega" id="hire-menu">
+                  <div class="wrap mega__inner">
+                    <div class="mega__cols">
+                      {groups.map((group) => (
+                        <div class="mega__col">
+                          <p class="mega__title">
+                            <a href={`/hire/${group.category.slug}`}>{group.category.name}</a>
+                          </p>
+                          <ul>
+                            {group.children.map((c) => (
+                              <li>
+                                <a href={`/hire/${c.slug}`}>{c.name}</a>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      ))}
+                      {single.length > 0 && (
+                        <div class="mega__col">
+                          <p class="mega__title">{groups.length > 0 ? 'More to hire' : 'Categories'}</p>
+                          <ul>
+                            {single.map((c) => (
+                              <li>
+                                <a href={`/hire/${c.slug}`}>{c.name}</a>
+                              </li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </div>
+                    <div class="mega__aside">
+                      <p class="mega__title">Not sure what you need?</p>
+                      <p>Tell us about the job and we will point you to the right machine or tool.</p>
+                      <p>
+                        <a class="mega__phone" href={`tel:${site.contact.phoneHref}`}>{site.contact.phoneDisplay}</a>
+                      </p>
+                      <p><a class="mega__all" href="/hire">See all hire equipment</a></p>
+                    </div>
+                  </div>
+                </div>
+              </li>
+            ) : (
+              <li>
+                <a href={item.href} aria-current={isCurrent(item.href) ? 'page' : undefined}>
+                  {item.label}
+                </a>
+              </li>
+            ),
+          )
         }
         <li>
           <a class="btn btn--small" href="/contact">Make an enquiry</a>
@@ -54,5 +116,35 @@ const hoursSummary = site.hours.map((h) => `${h.days}: ${h.time}`).join(' · ');
       toggle.setAttribute('aria-expanded', String(open));
       toggle.textContent = open ? 'Close' : 'Menu';
     });
+  }
+
+  // The hire menu. A mouse opens it by pointing at it (CSS); the arrow button
+  // opens it for keyboards and touch screens. Without JavaScript the "Hire
+  // equipment" link still goes to the page that lists every category.
+  const item = document.querySelector<HTMLElement>('[data-mega]');
+  const arrow = item?.querySelector<HTMLButtonElement>('[data-mega-toggle]');
+  if (item && arrow) {
+    const set = (open: boolean) => {
+      item.toggleAttribute('data-open', open);
+      // Keeps it shut after Escape even while the mouse is still over it.
+      item.toggleAttribute('data-closed', !open);
+      arrow.setAttribute('aria-expanded', String(open));
+    };
+    arrow.addEventListener('click', () => set(!item.hasAttribute('data-open')));
+    item.addEventListener('mouseleave', () => item.removeAttribute('data-closed'));
+    item.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape') return;
+      const inside = item.contains(document.activeElement);
+      set(false);
+      if (inside) arrow.focus();
+    });
+    item.addEventListener('focusout', (event) => {
+      const next = event.relatedTarget as Node | null;
+      if (item.hasAttribute('data-open') && next && !item.contains(next)) set(false);
+    });
+    document.addEventListener('click', (event) => {
+      if (item.hasAttribute('data-open') && !item.contains(event.target as Node)) set(false);
+    });
+    item.removeAttribute('data-closed');
   }
 </script>

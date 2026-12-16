@@ -69,6 +69,8 @@ export const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const CATEGORY_HEADERS = [
   'Web address',
   'Name',
+  // The web address of the main category a subcategory is in. Empty for a main category.
+  'Main category',
   'Summary',
   'Introduction',
   'Picture',
@@ -107,6 +109,9 @@ export const SHEETS: Record<SheetKind, { headers: string[]; file: string; one: s
 const ALIASES: Record<string, string> = {
   slug: 'web address',
   'web-address': 'web address',
+  group: 'main category',
+  parent: 'main category',
+  'parent category': 'main category',
   title: 'name',
   intro: 'introduction',
   image: 'picture',
@@ -126,10 +131,11 @@ const ALIASES: Record<string, string> = {
 };
 
 const PRODUCT_ONLY = ['category', 'make', 'model', 'description', 'specifications', 'suited to', 'photos', 'price', 'home page'];
-const CATEGORY_ONLY = ['introduction', 'picture', 'picture description'];
+const CATEGORY_ONLY = ['introduction', 'picture', 'picture description', 'main category'];
 
 const CATEGORY_LABELS: Record<string, string> = {
   name: 'Name',
+  parent_id: 'Main category',
   summary: 'Summary',
   intro: 'Introduction',
   image_url: 'Picture',
@@ -260,11 +266,13 @@ class PhotoFinder {
 /** The rows of a spreadsheet, headings first, ready for toCsv(). */
 export function exportCategories(ctx: SheetContext): string[][] {
   const photos = new PhotoFinder(ctx);
+  const slugOf = new Map(ctx.categories.map((c) => [c.id, c.slug]));
   return [
     CATEGORY_HEADERS,
     ...ctx.categories.map((c) => [
       c.slug,
       c.name,
+      c.parent_id ? slugOf.get(c.parent_id) ?? '' : '',
       c.summary ?? '',
       c.intro ?? '',
       c.image_url ? photos.nameOf(c.image_url) : '',
@@ -438,6 +446,23 @@ export function planImport(kind: SheetKind, text: string, ctx: SheetContext): Im
     if (kind === 'categories') {
       const saved = slug ? savedCategory.get(slug) ?? null : null;
       oneLine('name', 'name', LIMIT.categoryName);
+      // The main category this one goes inside: it must be saved already, and be a main category.
+      const main = cell('main category');
+      if (main) {
+        const wanted = main.toLowerCase();
+        const match =
+          ctx.categories.find((c) => c.slug === slugify(main, LIMIT.categorySlug)) ??
+          ctx.categories.find((c) => c.name.trim().toLowerCase() === wanted);
+        if (!match) {
+          errors.push(`There is no category "${short(main)}" to put this one in. Use the main category's web address, and import or add it first.`);
+        } else if (match.parent_id) {
+          errors.push(`"${short(match.name)}" is a subcategory itself, so nothing can go inside it. Use a main category.`);
+        } else if (saved && match.id === saved.id) {
+          errors.push('A category cannot go inside itself.');
+        } else if (saved && ctx.categories.some((c) => c.parent_id === saved.id)) {
+          errors.push('This category has subcategories of its own, so it cannot go inside another category.');
+        } else draft.parent_id = match.id;
+      }
       longText('summary', 'summary', LIMIT.categorySummary);
       longText('introduction', 'intro', LIMIT.intro);
       const picture = cell('picture');
@@ -460,6 +485,7 @@ export function planImport(kind: SheetKind, text: string, ctx: SheetContext): Im
         ? {
             slug: saved.slug,
             name: saved.name,
+            parent_id: saved.parent_id ?? null,
             summary: saved.summary,
             intro: saved.intro,
             image_url: saved.image_url,
@@ -471,6 +497,7 @@ export function planImport(kind: SheetKind, text: string, ctx: SheetContext): Im
         : {
             slug,
             name: null,
+            parent_id: null,
             summary: null,
             intro: null,
             image_url: null,
@@ -480,9 +507,9 @@ export function planImport(kind: SheetKind, text: string, ctx: SheetContext): Im
             seo_description: null,
           };
       if (!saved && draft.sort_order === undefined) draft.sort_order = nextPosition += 10;
-      const hides = saved
-        ? ctx.products.filter((p) => p.category_id === saved.id && p.status === 'published').length
-        : 0;
+      // Going to draft hides its own equipment and everything in its subcategories.
+      const inside = saved ? new Set([saved.id, ...ctx.categories.filter((c) => c.parent_id === saved.id).map((c) => c.id)]) : null;
+      const hides = inside ? ctx.products.filter((p) => inside.has(p.category_id) && p.status === 'published').length : 0;
       settle(saved, base, draft, CATEGORY_LABELS, hides);
     } else {
       const saved = slug ? savedProduct.get(slug) ?? null : null;

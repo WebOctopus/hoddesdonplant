@@ -19,6 +19,14 @@ export interface HireCategory {
   sort_order: number;
   seo_title: string | null;
   seo_description: string | null;
+  /** The main category this subcategory is in. Empty for a main category (SG-20261216-01). */
+  parent_id?: string | null;
+}
+
+/** A main category with the subcategories inside it, both in website order. */
+export interface CategoryGroup {
+  category: HireCategory;
+  children: HireCategory[];
 }
 
 export interface Spec {
@@ -70,7 +78,8 @@ export interface HireProduct {
 }
 
 // Columns are listed explicitly: visitors are only granted these columns.
-const CATEGORY_COLUMNS = 'id, slug, name, summary, intro, image_url, image_alt, sort_order, seo_title, seo_description';
+const CATEGORY_COLUMNS =
+  'id, slug, name, summary, intro, image_url, image_alt, sort_order, seo_title, seo_description, parent_id';
 const PRODUCT_LIST_COLUMNS =
   'id, slug, category_id, title, make, model, summary, specs, suited_for, images, price_from, featured, sort_order, updated_at';
 const PRODUCT_COLUMNS = `${PRODUCT_LIST_COLUMNS}, description_html, seo_title, seo_description, datasheet_path, datasheet_name, datasheet_size`;
@@ -139,10 +148,29 @@ function toProduct(row: Row, categories: HireCategory[]): HireProduct {
   };
 }
 
-export async function listCategories(): Promise<HireCategory[]> {
-  const supabase = getSupabase();
-  if (!supabase) return seedCategories;
+// Every page asks for the categories several times (the menu, the page itself, each
+// equipment look-up). They are read once and shared for a few seconds, which covers
+// one page render without holding an edit back for longer than the page cache does.
+const CATEGORY_MEMO_MS = 3000;
+let categoryMemo: { at: number; list: Promise<HireCategory[]> } | null = null;
 
+/** Published categories, main ones and subcategories together, in website order. */
+export function listCategories(): Promise<HireCategory[]> {
+  if (!getSupabase()) return Promise.resolve(withoutOrphans(seedCategories));
+  const now = Date.now();
+  if (categoryMemo && now - categoryMemo.at < CATEGORY_MEMO_MS) return categoryMemo.list;
+  const memo = { at: now, list: readCategories() };
+  categoryMemo = memo;
+  // A failed read is not kept, so the next request tries again.
+  void memo.list.then((list) => {
+    if (!list.length && categoryMemo === memo) categoryMemo = null;
+  });
+  return memo.list;
+}
+
+async function readCategories(): Promise<HireCategory[]> {
+  const supabase = getSupabase();
+  if (!supabase) return [];
   const { data, error } = await supabase
     .from('hire_categories')
     .select(CATEGORY_COLUMNS)
@@ -153,7 +181,41 @@ export async function listCategories(): Promise<HireCategory[]> {
     console.error('listCategories failed:', error.message);
     return [];
   }
-  return (data ?? []) as HireCategory[];
+  return withoutOrphans((data ?? []) as HireCategory[]);
+}
+
+// A subcategory is only on the website while its main category is. The database
+// already hides one whose main category is a draft; this keeps the pages right
+// even if a row slips through, and stops a third level being followed.
+function withoutOrphans(categories: HireCategory[]): HireCategory[] {
+  const main = new Set(categories.filter((c) => !c.parent_id).map((c) => c.id));
+  return categories.filter((c) => !c.parent_id || main.has(c.parent_id));
+}
+
+/** Main categories in order, each with its subcategories. */
+export function categoryTree(categories: HireCategory[]): CategoryGroup[] {
+  return categories
+    .filter((c) => !c.parent_id)
+    .map((category) => ({ category, children: categories.filter((c) => c.parent_id === category.id) }));
+}
+
+/** The main category a subcategory is in, or null for a main category. */
+export function parentOf(category: HireCategory | null, categories: HireCategory[]): HireCategory | null {
+  if (!category?.parent_id) return null;
+  return categories.find((c) => c.id === category.parent_id) ?? null;
+}
+
+/** Breadcrumb steps for a category: its main category first when it has one. */
+export function categoryCrumbs(category: HireCategory, categories: HireCategory[]): { label: string; href: string }[] {
+  const parent = parentOf(category, categories);
+  return [...(parent ? [parent] : []), category].map((c) => ({ label: c.name, href: `/hire/${c.slug}` }));
+}
+
+/** "Mini Diggers hire", but "Tool Hire" stays "Tool Hire" rather than "Tool Hire hire". */
+export function hireName(name: string, capital = false): string {
+  const trimmed = name.trim();
+  if (/\bhire$/i.test(trimmed)) return trimmed;
+  return `${trimmed} ${capital ? 'Hire' : 'hire'}`;
 }
 
 export async function getCategory(slug: string): Promise<HireCategory | null> {
@@ -162,12 +224,14 @@ export async function getCategory(slug: string): Promise<HireCategory | null> {
 }
 
 export async function listProducts(
-  options: { categoryId?: string; featured?: boolean; limit?: number } = {},
+  options: { categoryId?: string; categoryIds?: string[]; featured?: boolean; limit?: number } = {},
 ): Promise<HireProduct[]> {
   const supabase = getSupabase();
+  if (options.categoryIds && options.categoryIds.length === 0) return [];
   if (!supabase) {
     let items = seedProducts;
     if (options.categoryId) items = items.filter((p) => p.category_id === options.categoryId);
+    if (options.categoryIds) items = items.filter((p) => options.categoryIds!.includes(p.category_id));
     if (options.featured) items = items.filter((p) => p.featured);
     return options.limit ? items.slice(0, options.limit) : items;
   }
@@ -180,6 +244,7 @@ export async function listProducts(
     .order('title')
     .limit(options.limit ?? 500);
   if (options.categoryId) query = query.eq('category_id', options.categoryId);
+  if (options.categoryIds) query = query.in('category_id', options.categoryIds);
   if (options.featured) query = query.eq('featured', true);
 
   const [{ data, error }, categories] = await Promise.all([query, listCategories()]);

@@ -4,9 +4,16 @@ import PageHero from '../components/PageHero.astro';
 import CtaBand from '../components/CtaBand.astro';
 import { site, mapsUrl } from '../config/site';
 import { breadcrumbSchema } from '../lib/schema';
+import { setContentCacheHeaders } from '../lib/cache';
 
 const crumbs = [{ label: 'About', href: '/about' }];
 const since = site.establishedYear ? `since ${site.establishedYear}` : 'for decades';
+
+// Rendered on demand, like the pages that read the catalogue, because the menu in
+// the header lists the hire categories: a category added in the editor then shows
+// here within about a minute instead of waiting for the next deploy.
+export const prerender = false;
+setContentCacheHeaders(Astro.response.headers);
 ---
 
 <Base

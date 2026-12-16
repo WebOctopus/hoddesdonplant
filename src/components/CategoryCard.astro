@@ -4,9 +4,11 @@ import type { HireCategory } from '../lib/catalogue';
 interface Props {
   category: HireCategory;
   headingLevel?: 'h2' | 'h3';
+  /** For a main category: the subcategories inside it, named on the card. */
+  subcategories?: HireCategory[];
 }
 
-const { category, headingLevel: Heading = 'h3' } = Astro.props;
+const { category, headingLevel: Heading = 'h3', subcategories = [] } = Astro.props;
 ---
 
 <a class="card" href={`/hire/${category.slug}`}>
@@ -22,6 +24,7 @@ const { category, headingLevel: Heading = 'h3' } = Astro.props;
   <div class="card__body">
     <Heading class="card__title">{category.name}</Heading>
     {category.summary && <p class="card__meta">{category.summary}</p>}
+    {subcategories.length > 0 && <p class="card__meta card__meta--list">{subcategories.map((c) => c.name).join(' · ')}</p>}
   </div>
   <span class="card__more">See {category.name.toLowerCase()}</span>
 </a>

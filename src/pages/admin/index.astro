@@ -63,8 +63,9 @@ const host = new URL(site.url).host;
       <button class="btn" type="button" data-action="new-category">Add a category</button>
     </div>
     <p class="admin__note measure">
-      Equipment only appears on the website while both it and its category are published. Putting a
-      category back to draft hides everything in it.
+      A main category, such as "Plant Hire", can hold subcategories, such as "Diggers", and the equipment
+      goes in the subcategories. Equipment only appears on the website while it, its category and any main
+      category above it are all published. Putting a category back to draft hides everything in it.
     </p>
     <p class="muted" data-categories-empty hidden>
       There are no categories yet. Add one first, for example "Mini diggers", then add equipment to it.
@@ -203,7 +204,10 @@ const host = new URL(site.url).host;
         <div class="field">
           <label for="category-name">
             Category name{' '}
-            <span class="hint">For example "Mini diggers". Shown as "Mini diggers hire" on the website.</span>
+            <span class="hint">
+              For example "Mini diggers". Shown as "Mini diggers hire" on the website. A name that already ends
+              in "hire", such as "Tool Hire", is shown as it is.
+            </span>
           </label>
           <input id="category-name" name="name" type="text" maxlength="60" required />
         </div>
@@ -241,9 +245,21 @@ const host = new URL(site.url).host;
         </div>
 
         <div class="field">
+          <label for="category-parent">
+            Main category{' '}
+            <span class="hint" data-category-parent-hint>
+              Choose one to make this a subcategory, for example "Diggers" inside "Plant Hire".
+            </span>
+          </label>
+          <select id="category-parent" name="parent_id">
+            <option value="">None: this is a main category</option>
+          </select>
+        </div>
+
+        <div class="field">
           <label for="category-order">
             Position{' '}
-            <span class="hint">Lower numbers come first on the website.</span>
+            <span class="hint">Lower numbers come first. Subcategories are ordered within their main category.</span>
           </label>
           <input id="category-order" name="sort_order" type="number" step="1" min="0" max="9999" value="0" />
         </div>

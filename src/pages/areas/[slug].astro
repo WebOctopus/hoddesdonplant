@@ -5,7 +5,7 @@ import CategoryCard from '../../components/CategoryCard.astro';
 import EnquiryForm from '../../components/EnquiryForm.astro';
 import { site, mapsUrl } from '../../config/site';
 import { areas, getArea } from '../../data/areas';
-import { listCategories } from '../../lib/catalogue';
+import { categoryTree, listCategories } from '../../lib/catalogue';
 import { setContentCacheHeaders } from '../../lib/cache';
 import { breadcrumbSchema } from '../../lib/schema';
 
@@ -68,7 +68,7 @@ const crumbs = [
           <div class="wrap stack-lg">
             <h2>What you can hire in {area.name}</h2>
             <ul class="card-grid">
-              {categories.map((c) => <li><CategoryCard category={c} /></li>)}
+              {categoryTree(categories).map((g) => <li><CategoryCard category={g.category} subcategories={g.children} /></li>)}
             </ul>
           </div>
         </section>

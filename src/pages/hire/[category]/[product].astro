@@ -5,7 +5,7 @@ import ProductCard from '../../../components/ProductCard.astro';
 import BookingForm from '../../../components/BookingForm.astro';
 import TechSheet from '../../../components/TechSheet.astro';
 import { site } from '../../../config/site';
-import { getProduct, listProducts, makeAndModel, productPath } from '../../../lib/catalogue';
+import { categoryCrumbs, getProduct, listCategories, listProducts, makeAndModel, productPath } from '../../../lib/catalogue';
 import { setContentCacheHeaders } from '../../../lib/cache';
 import { breadcrumbSchema, hireServiceSchema } from '../../../lib/schema';
 
@@ -27,10 +27,12 @@ const description =
   product?.seo_description ||
   product?.summary ||
   (product ? `${product.title} for hire from ${site.name}, Pindar Road, Hoddesdon.` : '');
+// Hire equipment > main category (when there is one) > category
+const categories = product ? await listCategories() : [];
 const crumbs = product
   ? [
       { label: 'Hire equipment', href: '/hire' },
-      ...(product.category ? [{ label: product.category.name, href: `/hire/${product.category.slug}` }] : []),
+      ...(product.category ? categoryCrumbs(product.category, categories) : []),
     ]
   : [{ label: 'Hire equipment', href: '/hire' }];
 ---

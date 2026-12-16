@@ -1067,6 +1067,12 @@
   padding: 0.25rem 0.7rem;
 }
 
+/* A subcategory sits under its main category, set in with a short rule. */
+.admin__list .admin__row--sub strong {
+  padding-left: 1.5rem;
+  background: linear-gradient(var(--line), var(--line)) 0.35rem 50% / 0.7rem 2px no-repeat;
+}
+
 /* Wide enough for "Confirm", so the row keeps its shape when it changes. */
 .admin__row-delete {
   min-width: 5.5rem;

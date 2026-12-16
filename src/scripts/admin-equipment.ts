@@ -52,7 +52,16 @@ const BUCKET = 'hire-images';
 const CATEGORY_MESSAGES = {
   '23505': 'Another category already uses that web address. Change it and save again.',
   '23503':
-    'This category still has equipment in it. Move that equipment to another category, or delete it, then try again.',
+    'This category still has equipment or subcategories in it. Move them somewhere else, or delete them, then try again.',
+};
+
+// Saving a category: the database's own answers about where it sits (SG-20261216-01).
+const CATEGORY_SAVE_MESSAGES = {
+  '23505': CATEGORY_MESSAGES['23505'],
+  '23503': 'That main category no longer exists. Choose another one and save again.',
+  HC001: 'The category you chose is a subcategory itself, so nothing can go inside it. Choose a main category.',
+  HC002:
+    'This category has subcategories of its own, so it cannot go inside another category. Move its subcategories out first.',
 };
 
 const PRODUCT_MESSAGES = {
@@ -63,13 +72,15 @@ const PRODUCT_MESSAGES = {
 // Deleting several categories at once: one of them has had equipment added since the check.
 const BULK_MESSAGES = {
   '23503':
-    'One of the categories has had equipment added since you checked. Nothing was deleted. Press "Delete selected" again to see which.',
+    'One of the categories has had equipment or a subcategory added since you checked. Nothing was deleted. Press "Delete selected" again to see which.',
 };
 
 const IMPORT_MESSAGES = {
   '23503': 'A category in the file was deleted while you were importing. Nothing was saved. Import the file again.',
   '23505': 'Two rows ended up with the same web address. Nothing was saved. Import the file again.',
   '23514': 'One of the values is too long or in the wrong format. Nothing was saved. Import the file again.',
+  HC001: 'A main category in the file became a subcategory while you were importing. Nothing was saved. Import the file again.',
+  HC002: 'A category in the file was given subcategories while you were importing. Nothing was saved. Import the file again.',
 };
 
 // Filled in by start(); startAdmin() calls it once an editor is signed in, and
@@ -117,6 +128,8 @@ function start(admin: Admin): void {
   const categoryDraft = q<HTMLButtonElement>('[data-action="category-draft"]');
   const categoryUnpublish = q<HTMLButtonElement>('[data-action="category-unpublish"]');
   const categoryDelete = q<HTMLButtonElement>('[data-action="category-delete"]');
+  const categoryParent = q<HTMLSelectElement>('#category-parent');
+  const categoryParentHint = q('[data-category-parent-hint]');
 
   const productForm = q<HTMLFormElement>('[data-form="product"]');
   const productStateEl = q('[data-product-state]');
@@ -334,6 +347,53 @@ function start(admin: Admin): void {
 
   const categoryById = (id: string) => categories.find((c) => c.id === id) ?? null;
 
+  // ---------- main categories and subcategories ----------
+  // Two levels: a main category (Plant Hire) holds subcategories (Diggers), and
+  // equipment goes in the subcategories. A category on its own holds equipment too.
+
+  const subcategoriesOf = (id: string) => categories.filter((c) => c.parent_id === id);
+  const parentOf = (category: CategoryRow | null) => (category?.parent_id ? categoryById(category.parent_id) : null);
+
+  /** The draft that keeps a category off the website: itself, its main category, or null when it is on. */
+  function draftAbove(category: CategoryRow | null): CategoryRow | null {
+    if (!category) return null;
+    if (category.status !== 'published') return category;
+    const parent = parentOf(category);
+    return parent && parent.status !== 'published' ? parent : null;
+  }
+
+  const isLive = (category: CategoryRow | null) => Boolean(category) && !draftAbove(category);
+
+  /** Main categories in their order, each followed by its subcategories. */
+  function inTreeOrder(rows: CategoryRow[]): CategoryRow[] {
+    const ids = new Set(rows.map((r) => r.id));
+    const main = rows.filter((c) => !c.parent_id || !ids.has(c.parent_id));
+    return main.flatMap((m) => [m, ...rows.filter((c) => c.parent_id === m.id)]);
+  }
+
+  const withDraft = (category: CategoryRow, label = category.name) =>
+    category.status === 'draft' ? `${label} (draft)` : label;
+
+  /** Why a category cannot be deleted yet, in the editor's words. */
+  function stillHas(name: string, equipment: number, subs: number): string {
+    if (!subs) {
+      return (
+        `"${name}" still has ${plural(equipment, 'piece', 'pieces')} of equipment in it. ` +
+        'Move that equipment to another category, or delete it, then delete the category.'
+      );
+    }
+    if (!equipment) {
+      return (
+        `"${name}" still has ${plural(subs, 'subcategory', 'subcategories')} in it. ` +
+        `Move ${subs === 1 ? 'it' : 'them'} to another main category, or delete ${subs === 1 ? 'it' : 'them'}, then delete this one.`
+      );
+    }
+    return (
+      `"${name}" still has ${plural(subs, 'subcategory', 'subcategories')} and ` +
+      `${plural(equipment, 'piece', 'pieces')} of equipment in it. Move or delete those first, then delete the category.`
+    );
+  }
+
   function arm(button: HTMLButtonElement, label: string, reset: () => void): boolean {
     if (button.dataset.armed === 'yes') {
       window.clearTimeout(armedTimer);
@@ -361,7 +421,7 @@ function start(admin: Admin): void {
       .order('sort_order')
       .order('name');
     if (error) throw error;
-    categories = (data ?? []) as CategoryRow[];
+    categories = inTreeOrder((data ?? []) as CategoryRow[]);
   }
 
   /** Reads everything again and shows a list: the one last used, unless told which. */
@@ -407,7 +467,8 @@ function start(admin: Admin): void {
       ...categories.map((category) => {
         const option = document.createElement('option');
         option.value = category.id;
-        option.textContent = category.status === 'draft' ? `${category.name} (draft)` : category.name;
+        // Subcategories sit under their main category, set in a little.
+        option.textContent = (category.parent_id ? '\u00a0\u00a0\u00a0' : '') + withDraft(category);
         return option;
       }),
     );
@@ -418,7 +479,13 @@ function start(admin: Admin): void {
   function shownProducts(): ProductListRow[] {
     const order = new Map(categories.map((c, i) => [c.id, i]));
     return products
-      .filter((p) => !filterSelect.value || p.category_id === filterSelect.value)
+      // A main category shows everything in its subcategories too.
+      .filter(
+        (p) =>
+          !filterSelect.value ||
+          p.category_id === filterSelect.value ||
+          categoryById(p.category_id)?.parent_id === filterSelect.value,
+      )
       .filter((p) => !statusSelect.value || p.status === statusSelect.value)
       .sort(
         (a, b) =>
@@ -439,17 +506,20 @@ function start(admin: Admin): void {
       ...shown.map((product) => {
         const category = categoryById(product.category_id);
         const sub = [
-          category?.name,
+          [parentOf(category)?.name, category?.name].filter(Boolean).join(' \u203a '),
           [product.make, product.model].filter(Boolean).join(' '),
           product.featured ? 'On the home page' : '',
         ]
           .filter(Boolean)
           .join(' · ');
-        const hidden = product.status === 'published' && category?.status !== 'published';
+        const hidden = product.status === 'published' && !isLive(category);
+        const above = draftAbove(category);
         return listItem(
           product.title,
           sub,
-          hidden ? badge('hidden', 'Hidden: category is a draft') : badge(product.status),
+          hidden
+            ? badge('hidden', above && above !== category ? 'Hidden: main category is a draft' : 'Hidden: category is a draft')
+            : badge(product.status),
           product.updated_at,
           () => void run(() => openProduct(product.id)),
           { kind: 'products', id: product.id },
@@ -471,28 +541,33 @@ function start(admin: Admin): void {
     categoriesEl.replaceChildren(
       ...categories.map((category) => {
         const count = products.filter((p) => p.category_id === category.id).length;
-        return listItem(
+        const subs = subcategoriesOf(category.id).length;
+        const equipment = count === 1 ? '1 piece of equipment' : `${count} pieces of equipment`;
+        const holds = subs
+          ? [plural(subs, 'subcategory', 'subcategories'), count ? `${equipment} of its own` : ''].filter(Boolean).join(' \u00b7 ')
+          : equipment;
+        // Published, but its main category is a draft: not on the website.
+        const held = category.status === 'published' && !isLive(category);
+        const item = listItem(
           category.name,
-          count === 1 ? '1 piece of equipment' : `${count} pieces of equipment`,
-          badge(category.status),
+          holds,
+          held ? badge('hidden', 'Hidden: main category is a draft') : badge(category.status),
           category.updated_at,
           () => void run(() => openCategory(category.id), CATEGORY_MESSAGES),
           { kind: 'categories', id: category.id },
           (button) => {
-            // The database refuses to delete a category with equipment in it; say so before asking twice.
-            if (count > 0) {
+            // The database refuses to delete a category with equipment or subcategories in it; say so before asking twice.
+            if (count > 0 || subs > 0) {
               disarmRow();
-              notify(
-                `"${category.name}" still has ${plural(count, 'piece', 'pieces')} of equipment in it. ` +
-                  'Move that equipment to another category, or delete it, then delete the category.',
-                'error',
-              );
+              notify(stillHas(category.name, count, subs), 'error');
               return;
             }
             if (!armRow(button)) return;
             void run(() => deleteCategoryRow(category, rowIndex(button)), CATEGORY_MESSAGES);
           },
         );
+        if (category.parent_id) item.classList.add('admin__row--sub');
+        return item;
       }),
     );
     refreshBulk('categories');
@@ -563,10 +638,12 @@ function start(admin: Admin): void {
 
     // Read them fresh: someone may have changed one since the list loaded.
     await fetchCategories();
+    // For categories: the equipment in them and in their subcategories.
+    const within = kind === 'products' ? ids : [...ids, ...categories.filter((c) => c.parent_id && ids.includes(c.parent_id)).map((c) => c.id)];
     const { data, error } = await supabase
       .from('hire_products')
       .select(kind === 'products' ? 'id, title, summary, status, category_id' : 'id, status, category_id')
-      .in(kind === 'products' ? 'id' : 'category_id', ids)
+      .in(kind === 'products' ? 'id' : 'category_id', within)
       .limit(2000);
     if (error) throw error;
     const related = (data ?? []) as unknown as { id: string; title?: string; summary?: string | null; status: Status; category_id: string }[];
@@ -580,6 +657,17 @@ function start(admin: Admin): void {
     const missing = ids.length - rows.length;
     if (missing > 0) notes.push(`${plural(missing, 'item has', 'items have')} been deleted since the list loaded and will be left out.`);
 
+    // For categories: what is on the website now, and what will be once `go` has changed.
+    const changing = () => new Set(go.map((r) => r.id));
+    const statusAfter = (c: CategoryRow, ids: Set<string>): Status => (ids.has(c.id) ? status : c.status);
+    const liveAfter = (c: CategoryRow | null, ids: Set<string>): boolean => {
+      if (!c || statusAfter(c, ids) !== 'published') return false;
+      const parent = parentOf(c);
+      return !parent || statusAfter(parent, ids) === 'published';
+    };
+    const subsInside = (ids: Set<string>) =>
+      categories.filter((c) => c.parent_id && ids.has(c.parent_id) && !ids.has(c.id) && c.status === 'published').length;
+
     if (status === 'published') {
       const already = rows.filter((r) => r.status === 'published');
       const noSummary = rows.filter((r) => r.status !== 'published' && !r.summary?.trim());
@@ -592,16 +680,34 @@ function start(admin: Admin): void {
       }
       if (already.length) notes.push(`Already published: ${names(already.map((r) => r.name))}.`);
       if (kind === 'products') {
-        const hidden = go.filter((r) => categoryById(r.category_id!)?.status !== 'published');
+        const hidden = go.filter((r) => !isLive(categoryById(r.category_id!)));
         if (hidden.length) {
           notes.push(
             `Not on the website until their category is published: ` +
-              `${names(hidden.map((r) => `${r.name}" in "${categoryById(r.category_id!)?.name ?? 'a deleted category'}`))}.`,
+              `${names(hidden.map((r) => `${r.name}" in "${draftAbove(categoryById(r.category_id!))?.name ?? 'a deleted category'}`))}.`,
           );
         }
       } else {
-        const goIds = new Set(go.map((r) => r.id));
-        const appear = related.filter((p) => goIds.has(p.category_id) && p.status === 'published').length;
+        const goIds = changing();
+        // A subcategory stays off the website while its main category is a draft.
+        const held = go.filter((r) => {
+          const parent = parentOf(categoryById(r.id));
+          return parent && statusAfter(parent, goIds) !== 'published';
+        });
+        if (held.length) {
+          notes.push(
+            `Not on the website until their main category is published: ` +
+              `${names(held.map((r) => `${r.name}" in "${parentOf(categoryById(r.id))?.name ?? ''}`))}.`,
+          );
+        }
+        const subs = subsInside(goIds);
+        if (subs) {
+          notes.push(`${plural(subs, 'published subcategory', 'published subcategories')} in ${go.length === 1 ? 'it' : 'them'} will appear too.`);
+        }
+        const appear = related.filter((p) => {
+          const c = categoryById(p.category_id);
+          return p.status === 'published' && !isLive(c) && liveAfter(c, goIds);
+        }).length;
         if (appear) {
           notes.push(`${plural(appear, 'published piece', 'published pieces')} of equipment in ${go.length === 1 ? 'it' : 'them'} will appear too.`);
         }
@@ -614,8 +720,17 @@ function start(admin: Admin): void {
       go = rows.filter((r) => r.status === 'published');
       if (already.length) notes.push(`Already drafts: ${names(already.map((r) => r.name))}.`);
       if (kind === 'categories') {
-        const goIds = new Set(go.map((r) => r.id));
-        const leave = related.filter((p) => goIds.has(p.category_id) && p.status === 'published').length;
+        const goIds = changing();
+        const subs = subsInside(goIds);
+        if (subs) {
+          notes.push(
+            `The ${plural(subs, 'published subcategory', 'published subcategories')} in ${go.length === 1 ? 'it' : 'them'} will leave the website too.`,
+          );
+        }
+        const leave = related.filter((p) => {
+          const c = categoryById(p.category_id);
+          return p.status === 'published' && isLive(c) && !liveAfter(c, goIds);
+        }).length;
         if (leave) {
           notes.push(
             `The ${plural(leave, 'published piece', 'published pieces')} of equipment in ${go.length === 1 ? 'it' : 'them'} ` +
@@ -681,7 +796,7 @@ function start(admin: Admin): void {
         .map((r) => ({
           id: r.id,
           name: r.title,
-          live: r.status === 'published' && categoryById(r.category_id)?.status === 'published',
+          live: r.status === 'published' && isLive(categoryById(r.category_id)),
         }))
         .sort((a, b) => (position.get(a.id) ?? Infinity) - (position.get(b.id) ?? Infinity));
     } else {
@@ -691,11 +806,21 @@ function start(admin: Admin): void {
       const rows = categories.filter((c) => selected.categories.has(c.id));
       found = rows.length;
       const blocked = rows.filter((c) => inUse.has(c.id));
-      go = rows.filter((c) => !inUse.has(c.id)).map((c) => ({ id: c.id, name: c.name, live: c.status === 'published' }));
+      const empty = rows.filter((c) => !inUse.has(c.id));
+      // A main category can only go when every subcategory in it is going too.
+      const going = new Set(empty.map((c) => c.id));
+      const parents = empty.filter((c) => subcategoriesOf(c.id).some((s) => !going.has(s.id)));
+      go = empty.filter((c) => !parents.includes(c)).map((c) => ({ id: c.id, name: c.name, live: isLive(c) }));
       if (blocked.length) {
         notes.push(
           `Left out because ${blocked.length === 1 ? 'it still has' : 'they still have'} equipment in ${blocked.length === 1 ? 'it' : 'them'}: ` +
             `${names(blocked.map((c) => c.name))}. Move that equipment to another category, or delete it, first.`,
+        );
+      }
+      if (parents.length) {
+        notes.push(
+          `Left out because ${parents.length === 1 ? 'it still has' : 'they still have'} subcategories that are staying: ` +
+            `${names(parents.map((c) => c.name))}. Tick the subcategories too, or move them to another main category, first.`,
         );
       }
     }
@@ -836,6 +961,7 @@ function start(admin: Admin): void {
     categoryField<HTMLInputElement>('seo_title').value = row?.seo_title ?? '';
     categoryField<HTMLTextAreaElement>('seo_description').value = row?.seo_description ?? '';
     setCategoryImage(row?.image_url ?? null);
+    renderParentOptions(row);
     filling = false;
     dirty.value = false;
 
@@ -843,6 +969,31 @@ function start(admin: Admin): void {
     section = 'categories';
     admin.show('category');
     categoryField<HTMLInputElement>('name').focus();
+  }
+
+  /** The "Main category" choice: every main category but this one. */
+  function renderParentOptions(row: CategoryRow | null): void {
+    const subs = row ? subcategoriesOf(row.id).length : 0;
+    const none = document.createElement('option');
+    none.value = '';
+    none.textContent = 'None: this is a main category';
+    categoryParent.replaceChildren(
+      none,
+      ...categories
+        .filter((c) => !c.parent_id && c.id !== row?.id)
+        .map((c) => {
+          const option = document.createElement('option');
+          option.value = c.id;
+          option.textContent = withDraft(c);
+          return option;
+        }),
+    );
+    categoryParent.value = row?.parent_id ?? '';
+    // Two levels only: a category that holds subcategories cannot become one.
+    categoryParent.disabled = subs > 0;
+    categoryParentHint.textContent = subs
+      ? `This category has ${plural(subs, 'subcategory', 'subcategories')} in it, so it cannot go inside another one.`
+      : 'Choose one to make this a subcategory, for example "Diggers" inside "Plant Hire".';
   }
 
   function refreshCategoryState(): void {
@@ -853,10 +1004,13 @@ function start(admin: Admin): void {
     categoryDelete.hidden = !currentCategory;
     categoryDelete.textContent = 'Delete category';
     categoryDelete.dataset.armed = '';
-    categoryLink.hidden = !published;
+    // Published under a draft main category: saved as published, but not on the website yet.
+    const above = published ? draftAbove(currentCategory) : null;
+    categoryLink.hidden = !published || Boolean(above);
     if (published && currentCategory) categoryLink.href = `/hire/${currentCategory.slug}`;
 
     if (!currentCategory) categoryStateEl.textContent = 'New category, not saved yet';
+    else if (above) categoryStateEl.textContent = `Published, but hidden until "${above.name}" is published too`;
     else if (published) categoryStateEl.textContent = `Published, last saved ${formatDateTime(currentCategory.updated_at)}`;
     else categoryStateEl.textContent = `Draft, last saved ${formatDateTime(currentCategory.updated_at)}`;
   }
@@ -929,6 +1083,7 @@ function start(admin: Admin): void {
       status,
       seo_title: orNull(categoryField<HTMLInputElement>('seo_title').value),
       seo_description: orNull(categoryField<HTMLTextAreaElement>('seo_description').value),
+      parent_id: categoryParent.value || null,
     };
 
     const request = currentCategory
@@ -938,22 +1093,25 @@ function start(admin: Admin): void {
     if (error) throw error;
 
     currentCategory = data as CategoryRow;
-    categories = [...categories.filter((c) => c.id !== currentCategory!.id), currentCategory];
+    categories = inTreeOrder([...categories.filter((c) => c.id !== currentCategory!.id), currentCategory]);
     slugInput.value = currentCategory.slug;
     slugTouched = true;
     dirty.value = false;
     refreshCategoryState();
 
-    if (status === 'published' && !wasPublished) {
+    const above = status === 'published' ? draftAbove(currentCategory) : null;
+    if (above) {
+      notify(`Saved as published. It will appear on the website once "${above.name}", its main category, is published too.`);
+    } else if (status === 'published' && !wasPublished) {
       notify('Published. The category and its published equipment can take up to a minute to appear on the website.');
     } else if (status === 'published') notify('Changes saved. They can take up to a minute to appear on the website.');
     else if (wasPublished) notify('Unpublished. The category and everything in it are no longer on the website.');
     else notify('Draft saved.');
   }
 
-  categoryPublish.addEventListener('click', () => void run(() => saveCategory('published'), CATEGORY_MESSAGES));
-  categoryDraft.addEventListener('click', () => void run(() => saveCategory('draft'), CATEGORY_MESSAGES));
-  categoryUnpublish.addEventListener('click', () => void run(() => saveCategory('draft'), CATEGORY_MESSAGES));
+  categoryPublish.addEventListener('click', () => void run(() => saveCategory('published'), CATEGORY_SAVE_MESSAGES));
+  categoryDraft.addEventListener('click', () => void run(() => saveCategory('draft'), CATEGORY_SAVE_MESSAGES));
+  categoryUnpublish.addEventListener('click', () => void run(() => saveCategory('draft'), CATEGORY_SAVE_MESSAGES));
 
   categoryDelete.addEventListener('click', () => {
     if (!currentCategory) return;
@@ -971,16 +1129,36 @@ function start(admin: Admin): void {
 
   // ---------- equipment ----------
 
+  /** Equipment goes in a subcategory, or in a category that has none: main categories with subcategories are headings. */
   function renderCategoryOptions(selected: string): void {
+    const choice = (category: CategoryRow, label?: string) => {
+      const option = document.createElement('option');
+      option.value = category.id;
+      option.textContent = withDraft(category, label);
+      return option;
+    };
     productCategory.replaceChildren(
-      ...categories.map((category) => {
-        const option = document.createElement('option');
-        option.value = category.id;
-        option.textContent = category.status === 'draft' ? `${category.name} (draft)` : category.name;
-        return option;
-      }),
+      ...categories
+        .filter((c) => !parentOf(c))
+        .map((main) => {
+          const subs = subcategoriesOf(main.id);
+          if (!subs.length) return choice(main);
+          const group = document.createElement('optgroup');
+          group.label = withDraft(main);
+          // Equipment saved in the main category itself before it had subcategories can stay there.
+          if (selected === main.id) group.append(choice(main, `${main.name} (not in a subcategory)`));
+          group.append(...subs.map((sub) => choice(sub)));
+          return group;
+        }),
     );
     productCategory.value = selected;
+  }
+
+  /** Where new equipment starts: the category the list is filtered to, when it can hold equipment. */
+  function startingCategory(): string {
+    const filtered = categoryById(filterSelect.value);
+    const firstIn = (c: CategoryRow) => subcategoriesOf(c.id)[0] ?? c;
+    return (filtered ? firstIn(filtered) : firstIn(categories[0]!)).id;
   }
 
   function renderSpecs(): void {
@@ -1275,7 +1453,7 @@ function start(admin: Admin): void {
     filling = true;
     currentProduct = row;
     slugTouched = Boolean(row);
-    const defaultCategory = categoryById(filterSelect.value)?.id ?? categories[0]!.id;
+    const defaultCategory = startingCategory();
     renderCategoryOptions(row?.category_id ?? defaultCategory);
     productField<HTMLInputElement>('title').value = row?.title ?? '';
     productField<HTMLInputElement>('make').value = row?.make ?? '';

@@ -43,8 +43,10 @@ the tokens, so it should not need touching for a rebrand.
 | Contact details, hours, launch switch, navigation | `src/config/site.ts` | Edit once, used everywhere. Empty values are hidden on the site |
 | Town pages | `src/data/areas.ts` | One entry per page at `/areas/<slug>`. Added to the footer and sitemap automatically |
 | Hire catalogue | `src/lib/catalogue.ts`, `src/pages/hire/` | Categories and equipment from Supabase, rendered on demand |
+| Main categories and subcategories | `hire_categories.parent_id` (SG-20261216-01), `categoryTree()` in `src/lib/catalogue.ts`, `src/components/CategoryTabs.astro` | Two levels: a main category (Plant Hire, Tool Hire) holds subcategories (Diggers, Gardening), and equipment goes in the subcategories. Every category has its own page at `/hire/<web address>`, and equipment stays at `/hire/<its category>/<its web address>`. A main category's page shows a section for each subcategory (four machines each, with a link to the rest); the subcategories are also tabs under the page header. A subcategory is only on the website while it and its main category are both published: the database enforces that, and the equipment follows. In the editor: the "Main category" choice on a category, and the "Main category" column of the categories spreadsheet |
+| Hire menu | `src/components/Header.astro` | The panel under "Hire equipment" in the header: a column for each main category with its subcategories, then any categories on their own. Opens when the mouse points at it, or with the arrow button (keyboard and phones). Without JavaScript the link still goes to `/hire` |
 | Technical sheets | `src/components/TechSheet.astro`, the "Technical sheet" section of the equipment editor | One PDF per piece of equipment, in the public `hire-documents` bucket (PDFs only, up to 20 MB). Shown under the specifications with View and Download buttons. A replaced or removed PDF is deleted from storage when the equipment is saved, and when the equipment is deleted |
-| Deleting equipment and categories | `src/scripts/admin-equipment.ts` | Delete on each row of the Equipment and Categories lists (press, then Confirm within 5 seconds), "Delete selected" for ticked rows (a check lists what goes first), or Delete inside the editor. A category with equipment in it cannot be deleted: the database refuses (`ON DELETE RESTRICT`). Enquiries about deleted equipment keep the machine's name; photos stay in the photo library |
+| Deleting equipment and categories | `src/scripts/admin-equipment.ts` | Delete on each row of the Equipment and Categories lists (press, then Confirm within 5 seconds), "Delete selected" for ticked rows (a check lists what goes first), or Delete inside the editor. A category with equipment in it cannot be deleted: the database refuses (`ON DELETE RESTRICT`). Nor can a main category while a subcategory of it is staying; ticking the subcategories too deletes them together. Enquiries about deleted equipment keep the machine's name; photos stay in the photo library |
 | Example equipment | `src/data/seed.ts` | Only used while Supabase is not connected |
 | Enquiry form | `src/components/EnquiryForm.astro` | Posts to `/api/enquiry` |
 | Booking request form | `src/components/BookingForm.astro` | Posts to `/api/enquiry`. A request, not a live booking |
@@ -60,10 +62,11 @@ the tokens, so it should not need touching for a rebrand.
 | Chat assistant | `src/components/ChatWidget.astro` | Empty mount point, switched on in `site.ts` |
 | Database | `supabase/migrations/` | Applied migrations. Dry runs and rollbacks sit beside them in `supabase/dryruns/` and `supabase/rollbacks/` |
 
-Fixed pages (about, contact, areas list, legal) are prerendered to static HTML.
-Anything that reads from Supabase (home, catalogue, town pages, blog,
-`sitemap.xml`, `rss.xml`) is rendered on demand by a Netlify function and cached
-at the edge for a minute, so an edit in the admin is live without a rebuild.
+Every public page is rendered on demand by a Netlify function and cached at the
+edge for a minute, so an edit in the admin is live without a rebuild. That
+includes the fixed pages (about, contact, areas list, legal, the not-found
+page): their content does not change, but the hire menu in the header lists the
+categories, which do. Only the editor pages under `/admin` are prerendered.
 
 ## The editor's menu
 
