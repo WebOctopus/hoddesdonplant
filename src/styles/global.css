@@ -422,16 +422,33 @@ a:hover {
   color: var(--dark);
 }
 
+/* Each entry: a small drawing of the kit, then its name. A long name wraps
+   beside the drawing, not under it. */
 .mega__col li a {
-  display: block;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6rem;
   padding-block: 0.3rem;
   font-size: 0.95rem;
   line-height: 1.35;
   font-weight: 500;
 }
 
+.hire-icon {
+  flex: none;
+  /* Sits on the first line of the name: the drawing is a little taller than the text. */
+  margin-top: -0.08rem;
+  /* The brand orange, to stand apart from the blue headings. Decoration only:
+     the name beside it carries the meaning, so the lighter contrast is fine. */
+  color: var(--accent);
+}
+
+.mega__col li a:hover .hire-icon {
+  color: var(--brand);
+}
+
 .mega__title a:hover,
-.mega__col li a:hover,
+.mega__col li a:hover span,
 .mega__all:hover {
   text-decoration: underline;
   text-decoration-color: var(--accent);

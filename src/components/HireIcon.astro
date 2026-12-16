@@ -1,0 +1,31 @@
+---
+import { ICONS, hireIcon } from '../lib/hire-icons';
+
+// A small line drawing of the equipment a hire category holds, chosen from the
+// category's name. Decoration only: the name beside it says what it is, so
+// screen readers skip it.
+interface Props {
+  /** The category's name, for example "Wacker Plates". */
+  name: string;
+  size?: number;
+}
+
+const { name, size = 22 } = Astro.props;
+const key = hireIcon(name);
+---
+
+<svg
+  class="hire-icon"
+  data-icon={key}
+  viewBox="0 0 24 24"
+  width={size}
+  height={size}
+  fill="none"
+  stroke="currentColor"
+  stroke-width="1.75"
+  stroke-linecap="round"
+  stroke-linejoin="round"
+  aria-hidden="true"
+  focusable="false"
+  set:html={ICONS[key]}
+/>

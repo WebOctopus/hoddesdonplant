@@ -1,5 +1,6 @@
 ---
 import Logo from './Logo.astro';
+import HireIcon from './HireIcon.astro';
 import { site, mainNav } from '../config/site';
 import { categoryTree, listCategories } from '../lib/catalogue';
 
@@ -63,7 +64,10 @@ const columns = Math.min(grouped ? tree.length : 1, 5);
                             <ul>
                               {group.children.map((c) => (
                                 <li>
-                                  <a href={`/hire/${c.slug}`}>{c.name}</a>
+                                  <a href={`/hire/${c.slug}`}>
+                                    <HireIcon name={c.name} />
+                                    <span>{c.name}</span>
+                                  </a>
                                 </li>
                               ))}
                             </ul>
@@ -75,7 +79,10 @@ const columns = Math.min(grouped ? tree.length : 1, 5);
                           <ul>
                             {tree.map((g) => (
                               <li>
-                                <a href={`/hire/${g.category.slug}`}>{g.category.name}</a>
+                                <a href={`/hire/${g.category.slug}`}>
+                                  <HireIcon name={g.category.name} />
+                                  <span>{g.category.name}</span>
+                                </a>
                               </li>
                             ))}
                           </ul>
