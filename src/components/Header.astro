@@ -7,12 +7,14 @@ const current = Astro.url.pathname.replace(/\.html$/, '').replace(/\/$/, '') || 
 const isCurrent = (href: string) => current === href || current.startsWith(`${href}/`);
 const hoursSummary = site.hours.map((h) => `${h.days}: ${h.time}`).join(' · ');
 
-// The menu under "Hire equipment": a column for each main category with its
-// subcategories, then any categories that stand on their own.
+// The menu under "Hire equipment": a column for each main category, with its
+// subcategories listed under it, and the call box as the last column. While no
+// category has subcategories yet, they are all listed in one column instead.
 const tree = categoryTree(await listCategories());
-const groups = tree.filter((g) => g.children.length > 0);
-const single = tree.filter((g) => g.children.length === 0).map((g) => g.category);
+const grouped = tree.some((g) => g.children.length > 0);
 const hasMenu = tree.length > 0;
+// Up to five columns sit on a row beside the call box; more wrap underneath.
+const columns = Math.min(grouped ? tree.length : 1, 5);
 ---
 
 <div class="topbar">
@@ -50,29 +52,30 @@ const hasMenu = tree.length > 0;
                   </svg>
                 </button>
                 <div class="mega" id="hire-menu">
-                  <div class="wrap mega__inner">
+                  <div class="wrap mega__inner" style={`--mega-cols: ${columns}`}>
                     <div class="mega__cols">
-                      {groups.map((group) => (
+                      {grouped ? (
+                        tree.map((group) => (
+                          <div class="mega__col">
+                            <p class="mega__title">
+                              <a href={`/hire/${group.category.slug}`}>{group.category.name}</a>
+                            </p>
+                            <ul>
+                              {group.children.map((c) => (
+                                <li>
+                                  <a href={`/hire/${c.slug}`}>{c.name}</a>
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        ))
+                      ) : (
                         <div class="mega__col">
-                          <p class="mega__title">
-                            <a href={`/hire/${group.category.slug}`}>{group.category.name}</a>
-                          </p>
+                          <p class="mega__title">Categories</p>
                           <ul>
-                            {group.children.map((c) => (
+                            {tree.map((g) => (
                               <li>
-                                <a href={`/hire/${c.slug}`}>{c.name}</a>
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                      ))}
-                      {single.length > 0 && (
-                        <div class="mega__col">
-                          <p class="mega__title">{groups.length > 0 ? 'More to hire' : 'Categories'}</p>
-                          <ul>
-                            {single.map((c) => (
-                              <li>
-                                <a href={`/hire/${c.slug}`}>{c.name}</a>
+                                <a href={`/hire/${g.category.slug}`}>{g.category.name}</a>
                               </li>
                             ))}
                           </ul>
@@ -85,7 +88,7 @@ const hasMenu = tree.length > 0;
                       <p>
                         <a class="mega__phone" href={`tel:${site.contact.phoneHref}`}>{site.contact.phoneDisplay}</a>
                       </p>
-                      <p><a class="mega__all" href="/hire">See all hire equipment</a></p>
+                      <p><a class="mega__all" href="/hire">All hire equipment</a></p>
                     </div>
                   </div>
                 </div>

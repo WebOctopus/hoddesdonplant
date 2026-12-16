@@ -417,12 +417,16 @@ a:hover {
   font-family: var(--font-display);
   font-weight: var(--display-weight);
   font-size: var(--step-0);
+  line-height: 1.25;
+  text-wrap: balance;
   color: var(--dark);
 }
 
 .mega__col li a {
   display: block;
   padding-block: 0.3rem;
+  font-size: 0.95rem;
+  line-height: 1.35;
   font-weight: 500;
 }
 
@@ -444,6 +448,10 @@ a:hover {
 
 .mega__all {
   font-weight: 700;
+}
+
+.mega__all {
+  white-space: nowrap;
 }
 
 .mega__all::after {
@@ -493,28 +501,73 @@ a:hover {
     }
   }
 
-  .mega__inner {
+  /* One grid for the category columns and the call box. Each column is two
+     rows, its title and its list, and the rows are shared (subgrid), so a title
+     that runs to two lines keeps every list starting level. It keeps the page's
+     own width, so the first column lines up with the logo and the call box
+     with the enquiry button. */
+  .mega .mega__inner {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(14rem, 18rem);
-    gap: clamp(1.5rem, 4vw, 3.5rem);
-    padding-block: 2rem 2.25rem;
+    grid-template-columns: repeat(var(--mega-cols, 4), minmax(0, 1fr));
+    grid-template-rows: auto 1fr;
+    column-gap: clamp(1rem, 1.8vw, 1.75rem);
+    padding-block: 2rem 1.25rem;
   }
 
   .mega__cols {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
-    gap: 1.5rem clamp(1.5rem, 3vw, 3rem);
+    display: contents;
   }
 
+  .mega__col {
+    display: grid;
+    grid-row: span 2;
+    grid-template-rows: subgrid;
+    align-content: start;
+    padding-bottom: 1.25rem;
+  }
+
+  /* The call box: a strip under the columns, until there is room for it beside them. */
   .mega__aside {
-    padding: 1.25rem 1.5rem;
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0.4rem 1.5rem;
+    padding: 0.9rem 1.25rem;
     border-left: 4px solid var(--accent);
     background: var(--tint);
     font-size: var(--step--1);
   }
 
+  .mega__aside > * {
+    margin: 0;
+  }
+
+  .mega__aside .mega__title {
+    font-size: var(--step--1);
+  }
+}
+
+@media (min-width: 75rem) {
+  /* The call box becomes the last column, level with the category titles. */
+  .mega .mega__inner {
+    grid-template-columns: repeat(var(--mega-cols, 4), minmax(0, 1fr)) minmax(13rem, 1.25fr);
+  }
+
+  .mega__aside {
+    grid-column: -2 / -1;
+    grid-row: 1 / span 2;
+    align-self: start;
+    display: block;
+    padding: 1.25rem 1.4rem;
+  }
+
   .mega__aside > * + * {
     margin-top: 0.6rem;
+  }
+
+  .mega__aside .mega__title {
+    font-size: var(--step-0);
   }
 }
 
