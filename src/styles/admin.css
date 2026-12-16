@@ -246,7 +246,8 @@
     padding: 1.25rem 0 0.75rem;
   }
 
-  .admin__status {
+  /* Below the phone's top bar. Written stronger than the base rule further down, which would otherwise win. */
+  .admin .admin__status {
     top: 4.25rem;
   }
 }
@@ -1040,6 +1041,42 @@
 
 .admin__confirm [data-confirm-notes]:empty {
   display: none;
+}
+
+/* Deleting: the button that does it, and a row's Delete once pressed, are red, so
+   the second press is a clear choice. White on this red is about 7:1. */
+.admin .btn--danger,
+.admin .btn--danger:hover {
+  border-color: #b00020;
+  background: #b00020;
+  color: #fff;
+}
+
+/* Equipment and category rows carry Edit and Delete, so they are a little
+   tighter than other lists: names and details then stay on one line. */
+.admin__list--select li {
+  column-gap: 1rem;
+}
+
+.admin__list--select .btn-row {
+  flex-wrap: nowrap;
+  gap: 0.5rem;
+}
+
+.admin__list--select .btn--small {
+  padding: 0.25rem 0.7rem;
+}
+
+/* Wide enough for "Confirm", so the row keeps its shape when it changes. */
+.admin__row-delete {
+  min-width: 5.5rem;
+}
+
+.admin__row-delete[data-armed='yes'],
+.admin__row-delete[data-armed='yes']:hover {
+  border-color: #b00020;
+  background: #fdecef;
+  color: #b00020;
 }
 
 .admin__pick {

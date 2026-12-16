@@ -60,6 +60,12 @@ const PRODUCT_MESSAGES = {
   '23503': 'That category no longer exists. Choose another one and save again.',
 };
 
+// Deleting several categories at once: one of them has had equipment added since the check.
+const BULK_MESSAGES = {
+  '23503':
+    'One of the categories has had equipment added since you checked. Nothing was deleted. Press "Delete selected" again to see which.',
+};
+
 const IMPORT_MESSAGES = {
   '23503': 'A category in the file was deleted while you were importing. Nothing was saved. Import the file again.',
   '23505': 'Two rows ended up with the same web address. Nothing was saved. Import the file again.',
@@ -195,6 +201,7 @@ function start(admin: Admin): void {
     updated: string | null,
     onEdit: () => void,
     pick?: { kind: BulkKind; id: string },
+    onDelete?: (button: HTMLButtonElement) => void,
   ) {
     const item = document.createElement('li');
     if (pick) {
@@ -229,8 +236,100 @@ function start(admin: Admin): void {
     edit.textContent = 'Edit';
     edit.addEventListener('click', onEdit);
     actions.append(edit);
+    if (onDelete) {
+      const remove = document.createElement('button');
+      remove.type = 'button';
+      remove.className = 'btn btn--ghost btn--small admin__row-delete';
+      remove.dataset.name = title;
+      remove.dataset.action = 'row-delete';
+      disarmButton(remove);
+      remove.addEventListener('click', () => onDelete(remove));
+      actions.append(remove);
+    }
     item.append(name, status, when, actions);
     return item;
+  }
+
+  // ---------- Delete on a row of the list ----------
+  // The first press turns the button into a red Confirm, the same width so the
+  // row does not shift, and the message bar names what Confirm deletes. It goes
+  // back to Delete after 5 seconds. Only one row is asked at a time.
+
+  const statusEl = scope.querySelector<HTMLElement>('p[data-status]')!;
+  const CONFIRM_PROMPT = 'Press Confirm to delete';
+  let armedRow: HTMLButtonElement | null = null;
+  let armedRowTimer: number | undefined;
+
+  function disarmButton(button: HTMLButtonElement): void {
+    button.textContent = 'Delete';
+    button.setAttribute('aria-label', `Delete ${button.dataset.name}`);
+    delete button.dataset.armed;
+  }
+
+  function disarmRow(): void {
+    window.clearTimeout(armedRowTimer);
+    if (armedRow) disarmButton(armedRow);
+    armedRow = null;
+    // The prompt no longer applies; any other message stays.
+    if (statusEl.textContent?.startsWith(CONFIRM_PROMPT)) statusEl.hidden = true;
+  }
+
+  /** True on the second press of the same row's Delete. */
+  function armRow(button: HTMLButtonElement): boolean {
+    if (armedRow === button) {
+      disarmRow();
+      return true;
+    }
+    disarmRow();
+    armedRow = button;
+    button.dataset.armed = 'yes';
+    button.textContent = 'Confirm';
+    button.setAttribute('aria-label', `Confirm: delete ${button.dataset.name} for good`);
+    notify(`${CONFIRM_PROMPT} "${button.dataset.name}" for good. It cannot be undone.`);
+    armedRowTimer = window.setTimeout(disarmRow, 5000);
+    return false;
+  }
+
+  /** After a row goes, put keyboard focus on the row now in its place, or the add button. */
+  function focusAfterDelete(list: HTMLUListElement, index: number, fallback: string): void {
+    const rows = list.querySelectorAll<HTMLLIElement>(':scope > li');
+    const row = rows[Math.min(index, rows.length - 1)];
+    const target = row?.querySelector<HTMLButtonElement>('.btn-row .btn') ?? q<HTMLButtonElement>(fallback);
+    target.focus();
+  }
+
+  function rowIndex(button: HTMLButtonElement): number {
+    const row = button.closest('li');
+    return row ? [...row.parentElement!.children].indexOf(row) : 0;
+  }
+
+  async function deleteProductRow(product: ProductListRow, index: number): Promise<void> {
+    // Returning the deleted row gives its PDF, and shows whether it was still there.
+    const { data, error } = await supabase
+      .from('hire_products')
+      .delete()
+      .eq('id', product.id)
+      .select('id, datasheet_path');
+    if (error) throw error;
+    const gone = (data ?? []) as { id: string; datasheet_path: string | null }[];
+    void removeDatasheetFiles(gone.map((r) => r.datasheet_path));
+    selected.products.delete(product.id);
+    await loadList('list');
+    focusAfterDelete(productsEl, index, '[data-action="new-product"]');
+    notify(gone.length ? `Deleted "${product.title}".` : `"${product.title}" had already been deleted.`);
+  }
+
+  async function deleteCategoryRow(category: CategoryRow, index: number): Promise<void> {
+    const { data, error } = await supabase.from('hire_categories').delete().eq('id', category.id).select('id');
+    if (error) throw error;
+    selected.categories.delete(category.id);
+    await loadList('categories');
+    focusAfterDelete(categoriesEl, index, '[data-action="new-category"]');
+    notify(
+      (data ?? []).length
+        ? `Deleted the "${category.name}" category.`
+        : `The "${category.name}" category had already been deleted.`,
+    );
   }
 
   const categoryById = (id: string) => categories.find((c) => c.id === id) ?? null;
@@ -334,6 +433,7 @@ function start(admin: Admin): void {
     // Only what is on screen stays ticked, so nothing hidden by a filter is changed by surprise.
     const visible = new Set(shown.map((p) => p.id));
     for (const id of selected.products) if (!visible.has(id)) selected.products.delete(id);
+    disarmRow();
     productsEmptyEl.hidden = shown.length > 0;
     productsEl.replaceChildren(
       ...shown.map((product) => {
@@ -353,6 +453,10 @@ function start(admin: Admin): void {
           product.updated_at,
           () => void run(() => openProduct(product.id)),
           { kind: 'products', id: product.id },
+          (button) => {
+            if (!armRow(button)) return;
+            void run(() => deleteProductRow(product, rowIndex(button)), PRODUCT_MESSAGES);
+          },
         );
       }),
     );
@@ -362,6 +466,7 @@ function start(admin: Admin): void {
   function renderCategories(): void {
     const known = new Set(categories.map((c) => c.id));
     for (const id of selected.categories) if (!known.has(id)) selected.categories.delete(id);
+    disarmRow();
     categoriesEmptyEl.hidden = categories.length > 0;
     categoriesEl.replaceChildren(
       ...categories.map((category) => {
@@ -373,6 +478,20 @@ function start(admin: Admin): void {
           category.updated_at,
           () => void run(() => openCategory(category.id), CATEGORY_MESSAGES),
           { kind: 'categories', id: category.id },
+          (button) => {
+            // The database refuses to delete a category with equipment in it; say so before asking twice.
+            if (count > 0) {
+              disarmRow();
+              notify(
+                `"${category.name}" still has ${plural(count, 'piece', 'pieces')} of equipment in it. ` +
+                  'Move that equipment to another category, or delete it, then delete the category.',
+                'error',
+              );
+              return;
+            }
+            if (!armRow(button)) return;
+            void run(() => deleteCategoryRow(category, rowIndex(button)), CATEGORY_MESSAGES);
+          },
         );
       }),
     );
@@ -387,7 +506,8 @@ function start(admin: Admin): void {
     products: { one: 'piece of equipment', many: 'pieces of equipment', table: 'hire_products' },
     categories: { one: 'category', many: 'categories', table: 'hire_categories' },
   };
-  let pendingBulk: { kind: BulkKind; status: Status; ids: string[] } | null = null;
+  type BulkChange = Status | 'delete';
+  let pendingBulk: { kind: BulkKind; change: BulkChange; ids: string[] } | null = null;
 
   const bulkBar = (kind: BulkKind) => q(`[data-bulk="${kind}"]`);
   const bulkConfirm = (kind: BulkKind) => q(`[data-bulk-confirm="${kind}"]`);
@@ -410,7 +530,7 @@ function start(admin: Admin): void {
     bar.hidden = empty;
     bar.querySelector('[data-bulk-count]')!.textContent = count
       ? `${count} selected`
-      : 'Tick several to publish them, or put them back to draft, in one go.';
+      : 'Tick several to publish them, put them back to draft or delete them in one go.';
     bar.querySelectorAll<HTMLButtonElement>('[data-bulk-action]').forEach((button) => {
       button.disabled = button.dataset.bulkAction === 'drafts' ? draftsShown(kind).length === 0 : count === 0;
     });
@@ -508,7 +628,12 @@ function start(admin: Admin): void {
         : `All the selected ${words.many} are drafts already.`;
     }
 
-    pendingBulk = { kind, status, ids: go.map((r) => r.id) };
+    pendingBulk = { kind, change: status, ids: go.map((r) => r.id) };
+    showConfirm(kind, question, notes, go.length, status === 'published' ? `Publish ${go.length}` : `Put ${go.length} back to draft`);
+  }
+
+  /** Fills in and opens the check under the bar. Go is offered only when something will change. */
+  function showConfirm(kind: BulkKind, question: string, notes: string[], count: number, goLabel: string, danger = false): void {
     const panel = bulkConfirm(kind);
     const text = panel.querySelector<HTMLElement>('[data-confirm-text]')!;
     text.textContent = question;
@@ -520,17 +645,91 @@ function start(admin: Admin): void {
       }),
     );
     const goButton = panel.querySelector<HTMLButtonElement>('[data-confirm-go]')!;
-    goButton.hidden = !go.length;
-    goButton.textContent = status === 'published' ? `Publish ${go.length}` : `Put ${go.length} back to draft`;
-    panel.querySelector<HTMLButtonElement>('[data-confirm-cancel]')!.textContent = go.length ? 'Cancel' : 'Close';
+    goButton.hidden = !count;
+    goButton.textContent = goLabel;
+    goButton.classList.toggle('btn--danger', danger);
+    panel.querySelector<HTMLButtonElement>('[data-confirm-cancel]')!.textContent = count ? 'Cancel' : 'Close';
     panel.hidden = false;
     text.focus();
   }
 
+  async function prepareBulkDelete(kind: BulkKind): Promise<void> {
+    const ids = [...selected[kind]];
+    if (!ids.length) return;
+    closeBulk(kind);
+    const words = WORDS[kind];
+    const notes: string[] = [];
+    let found: number;
+    let go: { id: string; name: string; live: boolean }[];
+    let sheets = 0;
+
+    // Read them fresh: someone may have changed or deleted one since the list loaded.
+    await fetchCategories();
+    if (kind === 'products') {
+      const { data, error } = await supabase
+        .from('hire_products')
+        .select('id, title, status, category_id, datasheet_path')
+        .in('id', ids)
+        .limit(2000);
+      if (error) throw error;
+      const rows = (data ?? []) as { id: string; title: string; status: Status; category_id: string; datasheet_path: string | null }[];
+      found = rows.length;
+      sheets = rows.filter((r) => r.datasheet_path).length;
+      // Named in the order they are on screen.
+      const position = new Map(shownProducts().map((p, i) => [p.id, i]));
+      go = rows
+        .map((r) => ({
+          id: r.id,
+          name: r.title,
+          live: r.status === 'published' && categoryById(r.category_id)?.status === 'published',
+        }))
+        .sort((a, b) => (position.get(a.id) ?? Infinity) - (position.get(b.id) ?? Infinity));
+    } else {
+      const { data, error } = await supabase.from('hire_products').select('category_id').in('category_id', ids).limit(2000);
+      if (error) throw error;
+      const inUse = new Set(((data ?? []) as { category_id: string }[]).map((r) => r.category_id));
+      const rows = categories.filter((c) => selected.categories.has(c.id));
+      found = rows.length;
+      const blocked = rows.filter((c) => inUse.has(c.id));
+      go = rows.filter((c) => !inUse.has(c.id)).map((c) => ({ id: c.id, name: c.name, live: c.status === 'published' }));
+      if (blocked.length) {
+        notes.push(
+          `Left out because ${blocked.length === 1 ? 'it still has' : 'they still have'} equipment in ${blocked.length === 1 ? 'it' : 'them'}: ` +
+            `${names(blocked.map((c) => c.name))}. Move that equipment to another category, or delete it, first.`,
+        );
+      }
+    }
+
+    if (ids.length > found) {
+      notes.push(`${plural(ids.length - found, 'item has', 'items have')} been deleted already and will be left out.`);
+    }
+    const live = go.filter((r) => r.live).length;
+    if (live) {
+      const who = live === go.length ? (live === 1 ? 'It is' : 'They are') : `${live} of them ${live === 1 ? 'is' : 'are'}`;
+      notes.push(`${who} on the website now and will leave it within a minute.`);
+    }
+    if (sheets) notes.push(`${sheets === 1 ? 'The technical sheet PDF goes' : 'Their technical sheet PDFs go'} too.`);
+    if (kind === 'products' && go.length) notes.push('Enquiries about them are kept, and their photos stay in the photo library.');
+
+    pendingBulk = { kind, change: 'delete', ids: go.map((r) => r.id) };
+    showConfirm(
+      kind,
+      go.length
+        ? `Delete ${plural(go.length, words.one, words.many)} for good: ${names(go.map((r) => r.name))}? This cannot be undone.`
+        : `None of the selected ${words.many} can be deleted.`,
+      notes,
+      go.length,
+      `Delete ${go.length}`,
+      true,
+    );
+  }
+
   async function applyBulk(kind: BulkKind): Promise<void> {
     if (pendingBulk?.kind !== kind || !pendingBulk.ids.length) return;
-    const { status, ids } = pendingBulk;
+    const { change, ids } = pendingBulk;
     const words = WORDS[kind];
+    if (change === 'delete') return applyBulkDelete(kind, ids);
+    const status = change;
     // One request: the database changes all of them or none.
     const { data, error } = await supabase.from(words.table).update({ status }).in('id', ids).select('id');
     if (error) throw error;
@@ -547,6 +746,28 @@ function start(admin: Admin): void {
     }
   }
 
+  async function applyBulkDelete(kind: BulkKind, ids: string[]): Promise<void> {
+    const words = WORDS[kind];
+    // One request: the database deletes all of them or none. A category that has
+    // had equipment added since the check makes the whole request fail (23503).
+    const { data, error } = await supabase
+      .from(words.table)
+      .delete()
+      .in('id', ids)
+      .select(kind === 'products' ? 'id, datasheet_path' : 'id');
+    if (error) throw error;
+    const gone = (data ?? []) as unknown as { id: string; datasheet_path?: string | null }[];
+    if (kind === 'products') void removeDatasheetFiles(gone.map((r) => r.datasheet_path ?? null));
+    pendingBulk = null;
+    selected[kind].clear();
+    await loadList();
+    const lost = ids.length - gone.length;
+    const extra = lost > 0 ? ` ${plural(lost, 'was', 'were')} already gone.` : '';
+    notify(`Deleted ${plural(gone.length, words.one, words.many)}.${extra}`);
+    if (kind === 'products') focusAfterDelete(productsEl, 0, '[data-action="new-product"]');
+    else focusAfterDelete(categoriesEl, 0, '[data-action="new-category"]');
+  }
+
   for (const kind of ['products', 'categories'] as BulkKind[]) {
     const bar = bulkBar(kind);
     const panel = bulkConfirm(kind);
@@ -559,12 +780,14 @@ function start(admin: Admin): void {
         } else if (action === 'clear') {
           selected[kind].clear();
           redraw(kind);
+        } else if (action === 'delete') {
+          void run(() => prepareBulkDelete(kind));
         } else {
           void run(() => prepareBulk(kind, action === 'publish' ? 'published' : 'draft'));
         }
       });
     });
-    panel.querySelector('[data-confirm-go]')!.addEventListener('click', () => void run(() => applyBulk(kind)));
+    panel.querySelector('[data-confirm-go]')!.addEventListener('click', () => void run(() => applyBulk(kind), BULK_MESSAGES));
     panel.querySelector('[data-confirm-cancel]')!.addEventListener('click', () => {
       closeBulk(kind);
       bar.querySelector<HTMLButtonElement>('[data-bulk-action="publish"]')!.focus();
@@ -898,8 +1121,15 @@ function start(admin: Admin): void {
   }
 
   async function removeDatasheetFile(path: string): Promise<void> {
-    const { error } = await supabase.storage.from(DATASHEET_BUCKET).remove([path]);
-    // Not worth troubling the editor about: the file is unused either way.
+    await removeDatasheetFiles([path]);
+  }
+
+  /** Tidies away PDFs no equipment points at any more: one request for several. */
+  async function removeDatasheetFiles(paths: (string | null)[]): Promise<void> {
+    const files = paths.filter((p): p is string => Boolean(p));
+    if (!files.length) return;
+    const { error } = await supabase.storage.from(DATASHEET_BUCKET).remove(files);
+    // Not worth troubling the editor about: the files are unused either way.
     if (error) console.warn('An old technical sheet could not be removed from storage.', error.message);
   }
 

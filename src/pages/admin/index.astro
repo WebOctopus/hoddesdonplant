@@ -42,9 +42,10 @@ const host = new URL(site.url).host;
         <button class="btn btn--ghost btn--small" type="button" data-bulk-action="clear">Clear</button>
         <button class="btn btn--small" type="button" data-bulk-action="publish">Publish selected</button>
         <button class="btn btn--ghost btn--small" type="button" data-bulk-action="draft">Back to draft</button>
+        <button class="btn btn--ghost btn--small" type="button" data-bulk-action="delete">Delete selected</button>
       </div>
     </div>
-    <div class="admin__confirm" data-bulk-confirm="products" role="region" aria-label="Check before changing several" hidden>
+    <div class="admin__confirm" data-bulk-confirm="products" role="region" aria-label="Check before changing or deleting several" hidden>
       <p data-confirm-text tabindex="-1"></p>
       <ul class="admin__points" data-confirm-notes></ul>
       <div class="btn-row">
@@ -75,9 +76,10 @@ const host = new URL(site.url).host;
         <button class="btn btn--ghost btn--small" type="button" data-bulk-action="clear">Clear</button>
         <button class="btn btn--small" type="button" data-bulk-action="publish">Publish selected</button>
         <button class="btn btn--ghost btn--small" type="button" data-bulk-action="draft">Back to draft</button>
+        <button class="btn btn--ghost btn--small" type="button" data-bulk-action="delete">Delete selected</button>
       </div>
     </div>
-    <div class="admin__confirm" data-bulk-confirm="categories" role="region" aria-label="Check before changing several" hidden>
+    <div class="admin__confirm" data-bulk-confirm="categories" role="region" aria-label="Check before changing or deleting several" hidden>
       <p data-confirm-text tabindex="-1"></p>
       <ul class="admin__points" data-confirm-notes></ul>
       <div class="btn-row">
