@@ -26,6 +26,9 @@ Written 10 December 2026, updated 11 December 2026 (spreadsheet import and bulk 
   breadcrumbs, and a menu of them all under "Hire equipment" in the header.
   Because every page carries that menu, the fixed pages (about, contact and so
   on) are now rendered on demand like the rest.
+- Moving several pieces of equipment at once: tick them on the Equipment list,
+  choose a category beside "Move selected to" and press Move. A check lists what
+  moves before anything changes.
 - Technical sheets: each piece of equipment can have one PDF (up to 20 MB),
   uploaded in the equipment editor and shown on its page under the
   specifications with View and Download buttons (applied as SG-20261215-01).

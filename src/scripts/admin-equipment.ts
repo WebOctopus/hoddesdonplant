@@ -116,6 +116,7 @@ function start(admin: Admin): void {
   const categoriesEl = q<HTMLUListElement>('[data-categories]');
   const categoriesEmptyEl = q('[data-categories-empty]');
   const filterSelect = q<HTMLSelectElement>('#filter-category');
+  const moveSelect = q<HTMLSelectElement>('[data-bulk-move-to]');
   const statusSelect = q<HTMLSelectElement>('#filter-status');
 
   const categoryForm = q<HTMLFormElement>('[data-form="category"]');
@@ -374,6 +375,35 @@ function start(admin: Admin): void {
   const withDraft = (category: CategoryRow, label = category.name) =>
     category.status === 'draft' ? `${label} (draft)` : label;
 
+  /**
+   * The categories equipment can go in, as the options of a select. Equipment goes
+   * in a subcategory, or in a category that has none: a main category with
+   * subcategories is a heading. `selected` keeps such a main category choosable for
+   * equipment that was saved in it before it had subcategories.
+   */
+  function categoryChoices(selected = ''): (HTMLOptionElement | HTMLOptGroupElement)[] {
+    const choice = (category: CategoryRow, label?: string) => {
+      const option = document.createElement('option');
+      option.value = category.id;
+      option.textContent = withDraft(category, label);
+      return option;
+    };
+    return categories
+      .filter((c) => !parentOf(c))
+      .map((main) => {
+        const subs = subcategoriesOf(main.id);
+        if (!subs.length) return choice(main);
+        const group = document.createElement('optgroup');
+        group.label = withDraft(main);
+        if (selected === main.id) group.append(choice(main, `${main.name} (not in a subcategory)`));
+        group.append(...subs.map((sub) => choice(sub)));
+        return group;
+      });
+  }
+
+  /** "Plant Hire \u203a Diggers" for a subcategory, the name alone for any other category. */
+  const fullName = (category: CategoryRow) => [parentOf(category)?.name, category.name].filter(Boolean).join(' \u203a ');
+
   /** Why a category cannot be deleted yet, in the editor's words. */
   function stillHas(name: string, equipment: number, subs: number): string {
     if (!subs) {
@@ -473,6 +503,15 @@ function start(admin: Admin): void {
       }),
     );
     filterSelect.value = categoryById(selected) ? selected : '';
+
+    // Where ticked equipment can be moved to: the same choices as in the equipment editor.
+    const target = moveSelect.value;
+    const none = document.createElement('option');
+    none.value = '';
+    none.textContent = 'Choose a category';
+    moveSelect.replaceChildren(none, ...categoryChoices());
+    moveSelect.value = target;
+    if (moveSelect.selectedIndex < 0) moveSelect.value = '';
   }
 
   /** The equipment the list shows, with the filters applied. */
@@ -581,8 +620,8 @@ function start(admin: Admin): void {
     products: { one: 'piece of equipment', many: 'pieces of equipment', table: 'hire_products' },
     categories: { one: 'category', many: 'categories', table: 'hire_categories' },
   };
-  type BulkChange = Status | 'delete';
-  let pendingBulk: { kind: BulkKind; change: BulkChange; ids: string[] } | null = null;
+  type BulkChange = Status | 'delete' | 'move';
+  let pendingBulk: { kind: BulkKind; change: BulkChange; ids: string[]; moveTo?: string } | null = null;
 
   const bulkBar = (kind: BulkKind) => q(`[data-bulk="${kind}"]`);
   const bulkConfirm = (kind: BulkKind) => q(`[data-bulk-confirm="${kind}"]`);
@@ -605,9 +644,15 @@ function start(admin: Admin): void {
     bar.hidden = empty;
     bar.querySelector('[data-bulk-count]')!.textContent = count
       ? `${count} selected`
-      : 'Tick several to publish them, put them back to draft or delete them in one go.';
+      : kind === 'products'
+        ? 'Tick several to publish them, put them back to draft, move them to another category or delete them in one go.'
+        : 'Tick several to publish them, put them back to draft or delete them in one go.';
     bar.querySelectorAll<HTMLButtonElement>('[data-bulk-action]').forEach((button) => {
-      button.disabled = button.dataset.bulkAction === 'drafts' ? draftsShown(kind).length === 0 : count === 0;
+      const action = button.dataset.bulkAction;
+      if (action === 'drafts') button.disabled = draftsShown(kind).length === 0;
+      // Moving needs somewhere to move to as well as something ticked.
+      else if (action === 'move') button.disabled = count === 0 || !moveSelect.value;
+      else button.disabled = count === 0;
     });
     // A check made for a different set of ticks, or already carried out, no longer applies.
     closeBulk(kind);
@@ -849,11 +894,89 @@ function start(admin: Admin): void {
     );
   }
 
+  /** Checks a move of the ticked equipment to the category chosen in the bar, and asks before doing it. */
+  async function prepareBulkMove(): Promise<void> {
+    const ids = [...selected.products];
+    const targetId = moveSelect.value;
+    if (!ids.length || !targetId) return;
+    closeBulk('products');
+
+    // Read everything fresh: someone may have changed a category or the equipment since the list loaded.
+    await fetchCategories();
+    const target = categoryById(targetId);
+    if (!target) throw new Problem('That category has been deleted. Choose another one.');
+    if (subcategoriesOf(target.id).length) {
+      throw new Problem(`"${target.name}" has subcategories now, so equipment goes in one of them. Choose a subcategory.`);
+    }
+    const { data, error } = await supabase.from('hire_products').select('id, title, status, category_id').in('id', ids).limit(2000);
+    if (error) throw error;
+    const position = new Map(shownProducts().map((p, i) => [p.id, i]));
+    const rows = ((data ?? []) as { id: string; title: string; status: Status; category_id: string }[]).sort(
+      (a, b) => (position.get(a.id) ?? Infinity) - (position.get(b.id) ?? Infinity),
+    );
+    const notes: string[] = [];
+    const missing = ids.length - rows.length;
+    if (missing > 0) notes.push(`${plural(missing, 'item has', 'items have')} been deleted since the list loaded and will be left out.`);
+
+    const already = rows.filter((r) => r.category_id === target.id);
+    const go = rows.filter((r) => r.category_id !== target.id);
+    const where = fullName(target);
+    if (already.length && go.length) notes.push(`Already there: ${names(already.map((r) => r.title))}.`);
+    if (go.length) {
+      // On the website now, and after the move? Only published equipment in published categories shows.
+      const live = isLive(target);
+      const published = go.filter((r) => r.status === 'published');
+      const leave = published.filter((r) => isLive(categoryById(r.category_id)) && !live).length;
+      const appear = published.filter((r) => !isLive(categoryById(r.category_id)) && live).length;
+      if (leave) {
+        notes.push(
+          `${plural(leave, 'published piece', 'published pieces')} of equipment will leave the website until ` +
+            `"${draftAbove(target)?.name ?? target.name}" is published: it is a draft.`,
+        );
+      }
+      if (appear) notes.push(`${plural(appear, 'published piece', 'published pieces')} of equipment will appear on the website.`);
+      notes.push(
+        `${go.length === 1 ? 'Its web address changes' : 'Their web addresses change'} to /hire/${target.slug}/..., ` +
+          'because the category is part of the address.',
+      );
+    }
+
+    pendingBulk = { kind: 'products', change: 'move', ids: go.map((r) => r.id), moveTo: target.id };
+    showConfirm(
+      'products',
+      go.length
+        ? `Move ${plural(go.length, 'piece of equipment', 'pieces of equipment')} to "${where}": ${names(go.map((r) => r.title))}?`
+        : `${rows.length === 1 ? 'The selected equipment is' : 'All the selected equipment is'} already in "${where}".`,
+      notes,
+      go.length,
+      `Move ${go.length}`,
+    );
+  }
+
+  async function applyBulkMove(ids: string[], targetId: string): Promise<void> {
+    // One request: the database moves all of them or none.
+    const { data, error } = await supabase.from('hire_products').update({ category_id: targetId }).in('id', ids).select('id');
+    if (error?.code === '23503') {
+      throw new Problem('That category was deleted while you were checking. Nothing was moved. Choose another category.');
+    }
+    if (error) throw error;
+    const done = (data ?? []).length;
+    pendingBulk = null;
+    selected.products.clear();
+    moveSelect.value = '';
+    await loadList();
+    const target = categoryById(targetId);
+    const lost = ids.length - done;
+    const extra = lost > 0 ? ` ${plural(lost, 'was', 'were')} not moved: ${lost === 1 ? 'it was' : 'they were'} deleted meanwhile.` : '';
+    notify(`Moved ${plural(done, 'piece of equipment', 'pieces of equipment')} to "${target ? fullName(target) : 'the category'}".${extra}`);
+  }
+
   async function applyBulk(kind: BulkKind): Promise<void> {
     if (pendingBulk?.kind !== kind || !pendingBulk.ids.length) return;
     const { change, ids } = pendingBulk;
     const words = WORDS[kind];
     if (change === 'delete') return applyBulkDelete(kind, ids);
+    if (change === 'move') return applyBulkMove(ids, pendingBulk.moveTo!);
     const status = change;
     // One request: the database changes all of them or none.
     const { data, error } = await supabase.from(words.table).update({ status }).in('id', ids).select('id');
@@ -907,6 +1030,8 @@ function start(admin: Admin): void {
           redraw(kind);
         } else if (action === 'delete') {
           void run(() => prepareBulkDelete(kind));
+        } else if (action === 'move') {
+          void run(() => prepareBulkMove());
         } else {
           void run(() => prepareBulk(kind, action === 'publish' ? 'published' : 'draft'));
         }
@@ -918,6 +1043,9 @@ function start(admin: Admin): void {
       bar.querySelector<HTMLButtonElement>('[data-bulk-action="publish"]')!.focus();
     });
   }
+
+  // Choosing where to move to switches the Move button on, and drops a check made for somewhere else.
+  moveSelect.addEventListener('change', () => refreshBulk('products'));
 
   filterSelect.addEventListener('change', renderProducts);
   statusSelect.addEventListener('change', renderProducts);
@@ -1129,28 +1257,8 @@ function start(admin: Admin): void {
 
   // ---------- equipment ----------
 
-  /** Equipment goes in a subcategory, or in a category that has none: main categories with subcategories are headings. */
   function renderCategoryOptions(selected: string): void {
-    const choice = (category: CategoryRow, label?: string) => {
-      const option = document.createElement('option');
-      option.value = category.id;
-      option.textContent = withDraft(category, label);
-      return option;
-    };
-    productCategory.replaceChildren(
-      ...categories
-        .filter((c) => !parentOf(c))
-        .map((main) => {
-          const subs = subcategoriesOf(main.id);
-          if (!subs.length) return choice(main);
-          const group = document.createElement('optgroup');
-          group.label = withDraft(main);
-          // Equipment saved in the main category itself before it had subcategories can stay there.
-          if (selected === main.id) group.append(choice(main, `${main.name} (not in a subcategory)`));
-          group.append(...subs.map((sub) => choice(sub)));
-          return group;
-        }),
-    );
+    productCategory.replaceChildren(...categoryChoices(selected));
     productCategory.value = selected;
   }
 

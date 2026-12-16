@@ -1018,6 +1018,35 @@
   gap: 0.6rem;
 }
 
+/* Move the ticked equipment to another category: on a line of its own in the bar. */
+.admin__move {
+  display: flex;
+  flex: 1 1 100%;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid color-mix(in srgb, var(--dark) 15%, transparent);
+}
+
+.admin__move label {
+  font-weight: 600;
+  font-size: var(--step--1);
+}
+
+.admin__move select {
+  min-width: 14rem;
+  max-width: 100%;
+  min-height: 2.25rem;
+  padding: 0.3rem 0.6rem;
+  border: 2px solid var(--dark);
+  border-radius: var(--radius);
+  background: var(--paper);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--step--1);
+}
+
 .admin .btn:disabled {
   opacity: 0.45;
   cursor: not-allowed;
