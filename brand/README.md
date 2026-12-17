@@ -8,8 +8,9 @@ a little darker).
 
 | Website file | Made from | What it is |
 | --- | --- | --- |
-| `public/brand/logo-blue.png` | 03 | Header logo: transparent, brand blue #084397, 569 × 168 (3× its size on screen) |
-| `public/brand/logo-white.png` | 03 | Footer logo: the same in white, for the dark footer |
+| `public/brand/logo-digger-blue.png` | 01 | Header logo: the digger beside the wording, without the "EST. 1976" line. Transparent, brand blue #084397, 748 × 188 (3× its size on screen) |
+| `public/brand/logo-digger-white.png` | 01 | The same in white, for the dark footer, the editor and the emails |
+| `public/brand/logo-blue.png`, `logo-white.png` | 03 | The text-only logo, used until 17 December 2026. No page uses it now. Keep `logo-white.png`: emails sent before the change still load it |
 | `public/brand/logo-square.png` | 02 | 600 × 600 stacked logo, given to Google in the business details |
 | `public/favicon.ico` | 04 | Browser tab icon, 16, 32 and 48 px: the excavator only, lines thickened so it reads at 16 px |
 | `public/apple-touch-icon.png`, `public/icon-192.png`, `public/icon-512.png` | 04 | Home screen icons: the excavator on white |
@@ -18,6 +19,17 @@ a little darker).
 the guidelines allow ("use without the date at very small sizes").
 The white parts of the logos are transparent, so the letters in the "PLANT HIRE"
 bar show whatever is behind them.
+
+## Which logo, and why
+
+The site first used the text-only logo (03). On 17 December 2026 the client saw
+both in the header side by side and chose the digger logo (01). At header size
+its "EST. 1976" line would be about 5 pixels tall, so the website copies leave
+that line off, as the guidelines allow; the home page says "Family run since
+1976" directly under the header. The sizes are set in
+`src/components/Logo.astro`: the logo shrinks on phones narrower than about
+380 px, and is a little smaller on screens between 961 and 1056 px wide so the
+menu stays on one line.
 
 ## Home page photo
 

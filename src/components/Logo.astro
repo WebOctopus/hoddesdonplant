@@ -1,7 +1,9 @@
 ---
-// The client's logo (03, text only), made from the PNGs supplied on 14 Dec 2026:
-// public/brand/logo-blue.png for light backgrounds, logo-white.png for dark ones.
-// The originals and the script notes are in brand/ (not published).
+// The client's logo: the digger beside the wording (01 in the logo pack supplied
+// on 14 Dec 2026), without the "EST. 1976" line, which is too small to read at
+// this size. The client chose it over the text-only logo on 17 Dec 2026.
+// public/brand/logo-digger-blue.png is for light backgrounds and
+// logo-digger-white.png for dark ones. Notes are in brand/ (not published).
 import { site } from '../config/site';
 
 interface Props {
@@ -10,19 +12,32 @@ interface Props {
 }
 
 const { variant = 'dark' } = Astro.props;
-const src = variant === 'light' ? '/brand/logo-white.png' : '/brand/logo-blue.png';
+const src = variant === 'light' ? '/brand/logo-digger-white.png' : '/brand/logo-digger-blue.png';
 ---
 
-<img class="logo" src={src} width="569" height="168" alt={site.name} decoding="async" />
+<img class="logo" src={src} width="748" height="188" alt={site.name} decoding="async" />
 
 <style>
+  /* On the narrowest phones the logo shrinks with the screen, so it never has
+     to squeeze beside the Menu button. object-fit keeps its shape wherever the
+     space is narrower than the logo (a footer column on a tablet, for one). */
   .logo {
     display: block;
     width: auto;
-    height: 2.9rem;
+    height: clamp(2.5rem, 13vw, 3.1rem);
+    object-fit: contain;
+    object-position: left center;
   }
 
   @media (min-width: 48rem) {
+    .logo {
+      height: 3.9rem;
+    }
+  }
+
+  /* Just above the width where the full menu appears, the menu needs the room:
+     at full size the logo would push it onto two lines. */
+  @media (min-width: 60.0625rem) and (max-width: 66rem) {
     .logo {
       height: 3.4rem;
     }

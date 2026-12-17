@@ -30,7 +30,7 @@ Everything brand-related is in three places:
 | What | Where |
 | --- | --- |
 | Colours, fonts, corner radius | `src/styles/tokens.css` (the only file that names a colour or font) |
-| Logo | `src/components/Logo.astro` (the client's logo, from `public/brand/`), favicons in `public/`; originals and notes in `brand/` |
+| Logo | `src/components/Logo.astro` (the client's digger logo, from `public/brand/`; its sizes are set there), favicons in `public/`; originals and notes in `brand/` |
 | Font files | the two `@fontsource-variable` imports at the top of `src/layouts/Base.astro` |
 
 `src/styles/global.css` holds layout and components and reads every colour from

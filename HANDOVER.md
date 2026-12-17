@@ -5,8 +5,10 @@ Written 10 December 2026, updated 11 December 2026 (spreadsheet import and bulk 
 
 ## 1. What is built
 
-- Brand tokens in one file (`src/styles/tokens.css`), a placeholder text logo
-  and favicon. Provisional values follow logo concept 03 (navy and orange).
+- Brand tokens in one file (`src/styles/tokens.css`), and the client's logo
+  and favicons (blue logo pack, 14 December). The header, footer, editor and
+  emails use the digger logo without its date line, which the client chose on
+  17 December; see `brand/README.md`.
 - Pages: home, hire index, hire category, equipment page, areas index, seven
   town pages, about, contact, enquiry sent, blog (index, article, category),
   privacy, terms, 404.
@@ -215,7 +217,6 @@ Still needed from Jamie:
 
 Set in `src/config/site.ts` unless noted. Empty values are hidden on the site.
 
-- Logo and brand direction (three concepts sent 10 December).
 - The equipment list, with makes and models.
 - Founding year. The other agency's quote said 1972 and Companies House shows
   the company formed in 1976. `establishedYear` is empty until confirmed.

@@ -113,7 +113,7 @@ export function renderEmail(layout: EmailLayout): string {
 <tr><td align="center" style="padding: 24px 12px;">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="width: 100%; max-width: 600px; background: #ffffff; border-radius: 8px; overflow: hidden;">
 <tr><td class="pad" bgcolor="${COLOUR.brand}" style="background: ${COLOUR.brand}; padding: 24px 32px;">
-<a href="${escapeHtml(origin)}/" style="text-decoration: none;"><img src="${escapeHtml(origin)}/brand/logo-white.png" width="200" height="59" alt="${escapeHtml(site.name)}" style="display: block; border: 0; width: 200px; height: auto; font-family: ${FONT}; font-size: 20px; font-weight: bold; color: #ffffff;"></a>
+<a href="${escapeHtml(origin)}/" style="text-decoration: none;"><img src="${escapeHtml(origin)}/brand/logo-digger-white.png" width="240" height="60" alt="${escapeHtml(site.name)}" style="display: block; border: 0; width: 240px; height: auto; font-family: ${FONT}; font-size: 20px; font-weight: bold; color: #ffffff;"></a>
 </td></tr>
 <tr><td height="4" bgcolor="${COLOUR.accent}" style="background: ${COLOUR.accent}; height: 4px; line-height: 4px; font-size: 0;">&nbsp;</td></tr>
 <tr><td class="pad" style="padding: 32px;">
