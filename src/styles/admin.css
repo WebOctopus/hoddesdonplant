@@ -1283,3 +1283,88 @@
   font-weight: 650;
   overflow-wrap: anywhere;
 }
+
+/* ---------- home page slider ---------- */
+
+.admin__slides {
+  list-style: none;
+  padding: 0;
+  margin-bottom: 0;
+  display: grid;
+  gap: 0.75rem;
+}
+
+.admin__slide {
+  display: grid;
+  gap: 0.75rem 1rem;
+  align-items: center;
+  padding: 0.6rem;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+}
+
+/* The picture is shown at the home page's wide shape, cropped the same way. */
+.admin__slide img {
+  width: 100%;
+  aspect-ratio: 5 / 2;
+  object-fit: cover;
+  object-position: 78% 45%;
+  border-radius: 4px;
+  background: var(--tint);
+}
+
+.admin__slide img[data-focus='left'] {
+  object-position: 22% 45%;
+}
+
+.admin__slide img[data-focus='centre'] {
+  object-position: 50% 45%;
+}
+
+.admin__slide-body {
+  display: grid;
+  gap: 0.6rem;
+  justify-items: start;
+}
+
+.admin__slide-body > * {
+  margin: 0;
+}
+
+.admin__slide-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+}
+
+.admin__slide-focus {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.admin__slide-focus select {
+  padding: 0.4rem 0.6rem;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  background: #fff;
+  font: inherit;
+  font-size: var(--step--1);
+}
+
+.admin__slide .admin__mini {
+  flex-wrap: wrap;
+}
+
+.admin__mini button[data-armed='yes'] {
+  border-color: #b00020;
+  background: #b00020;
+  color: #fff;
+}
+
+@media (min-width: 40rem) {
+  .admin__slide {
+    grid-template-columns: minmax(12rem, 20rem) 1fr;
+  }
+}

@@ -6,25 +6,98 @@ import CtaBand from '../components/CtaBand.astro';
 import { site, mapsUrl } from '../config/site';
 import { areas } from '../data/areas';
 import { categoryTree, listCategories, listProducts } from '../lib/catalogue';
+import { listHeroSlides } from '../lib/hero';
 import { setContentCacheHeaders } from '../lib/cache';
 
-// Rendered on demand so the categories and featured equipment are always current.
+// Rendered on demand so the categories, featured equipment and slider images are always current.
 export const prerender = false;
 
-const [categories, featured] = await Promise.all([listCategories(), listProducts({ featured: true, limit: 4 })]);
+const [categories, featured, slides] = await Promise.all([
+  listCategories(),
+  listProducts({ featured: true, limit: 4 }),
+  listHeroSlides(),
+]);
+
+// Seconds each slider image stays up.
+const SLIDE_SECONDS = 6;
+// Phones get the smaller copy (1280 px); computers and tablets the full one (2000 px).
+const SLIDE_SIZES = '(min-width: 56rem) 115vw, 100vw';
+const slideSrcset = (slide: (typeof slides)[number]) =>
+  slide.srcSmall ? `${slide.srcSmall} 1280w, ${slide.src} 2000w` : undefined;
 setContentCacheHeaders(Astro.response.headers);
 ---
 
 <Base title="Plant and Tool Hire in Hoddesdon, Hertfordshire | Hoddesdon Plant Hire" description={site.description}>
-  <section class="hero hero--photo">
-    <picture class="hero__media">
-      <source
-        type="image/webp"
-        srcset="/hero/excavator-768.webp 768w, /hero/excavator-1200.webp 1200w, /hero/excavator-1600.webp 1600w, /hero/excavator-1983.webp 1983w"
-        sizes="(min-width: 56rem) 115vw, 150vw"
-      />
-      <img src="/hero/excavator-1200.jpg" width="1983" height="793" alt="" fetchpriority="high" decoding="async" />
-    </picture>
+  <section class="hero hero--photo" data-hero>
+    {
+      slides.length === 0 ? (
+        // No slider images chosen in the editor yet: the built-in photo.
+        <picture class="hero__media">
+          <source
+            type="image/webp"
+            srcset="/hero/excavator-768.webp 768w, /hero/excavator-1200.webp 1200w, /hero/excavator-1600.webp 1600w, /hero/excavator-1983.webp 1983w"
+            sizes="(min-width: 56rem) 115vw, 150vw"
+          />
+          <img src="/hero/excavator-1200.jpg" width="1983" height="793" alt="" fetchpriority="high" decoding="async" />
+        </picture>
+      ) : (
+        // Images only: the heading below is the same on every one. The first image
+        // loads with the page; the script loads each of the others just before its turn.
+        <div class="hero__media hero__slides" data-hero-slides data-seconds={SLIDE_SECONDS}>
+          {slides.map((slide, i) =>
+            i === 0 ? (
+              <img
+                class="hero__slide"
+                src={slide.src}
+                srcset={slideSrcset(slide)}
+                sizes={SLIDE_SIZES}
+                alt=""
+                fetchpriority="high"
+                decoding="async"
+                data-focus={slide.focus}
+                data-active
+              />
+            ) : (
+              <img
+                class="hero__slide"
+                data-src={slide.src}
+                data-srcset={slideSrcset(slide)}
+                sizes={SLIDE_SIZES}
+                alt=""
+                decoding="async"
+                data-focus={slide.focus}
+              />
+            ),
+          )}
+        </div>
+      )
+    }
+    {
+      slides.length > 1 && (
+        <div class="hero__controls" data-hero-controls hidden>
+          <button class="hero__pause" type="button" data-hero-pause aria-label="Pause the slideshow">
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" data-icon="pause">
+              <path d="M3 2h3.5v12H3zM9.5 2H13v12H9.5z" fill="currentColor" />
+            </svg>
+            <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true" data-icon="play">
+              <path d="M4 2l10 6-10 6z" fill="currentColor" />
+            </svg>
+          </button>
+          <ul class="hero__dots">
+            {slides.map((_, i) => (
+              <li>
+                <button
+                  type="button"
+                  data-hero-dot={i}
+                  aria-label={`Show image ${i + 1} of ${slides.length}`}
+                  aria-current={i === 0 ? 'true' : undefined}
+                />
+              </li>
+            ))}
+          </ul>
+        </div>
+      )
+    }
     <div class="wrap hero__inner">
       <p class="eyebrow">
         {site.establishedYear ? `Family run since ${site.establishedYear}` : 'Family-run hire depot'}
@@ -137,3 +210,97 @@ setContentCacheHeaders(Astro.response.headers);
 
   <CtaBand />
 </Base>
+
+<script>
+  // The home page slider: fades between the images chosen in the editor. The
+  // heading never changes. It plays on its own unless the visitor has asked their
+  // device for less motion, and the Pause button stops it.
+  const hero = document.querySelector<HTMLElement>('[data-hero]');
+  const holder = hero?.querySelector<HTMLElement>('[data-hero-slides]');
+  const controls = hero?.querySelector<HTMLElement>('[data-hero-controls]');
+  const slides = holder ? [...holder.querySelectorAll<HTMLImageElement>('.hero__slide')] : [];
+
+  if (hero && holder && controls && slides.length > 1) {
+    const pauseButton = controls.querySelector<HTMLButtonElement>('[data-hero-pause]')!;
+    const dots = [...controls.querySelectorAll<HTMLButtonElement>('[data-hero-dot]')];
+    const wait = Number(holder.dataset.seconds || 6) * 1000;
+    let current = 0;
+    let timer = 0;
+    let playing = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    // Images that failed to load are left out of the slideshow.
+    const broken = new Set<HTMLImageElement>();
+
+    /** Starts loading an image that has not been asked for yet. */
+    const load = (img: HTMLImageElement): void => {
+      if (!img.dataset.src) return;
+      img.addEventListener('error', () => broken.add(img), { once: true });
+      if (img.dataset.srcset) img.srcset = img.dataset.srcset;
+      img.src = img.dataset.src;
+      delete img.dataset.src;
+      delete img.dataset.srcset;
+    };
+
+    const ready = (img: HTMLImageElement): boolean => img.complete && img.naturalWidth > 0;
+
+    const schedule = (): void => {
+      window.clearTimeout(timer);
+      if (playing && !document.hidden) timer = window.setTimeout(() => show(current + 1), wait);
+    };
+
+    // `asked` makes a slow image give way if the visitor picks another one while
+    // it is still loading.
+    let asked = 0;
+
+    function show(index: number): void {
+      const count = slides.length;
+      let next = ((index % count) + count) % count;
+      for (let tries = 0; broken.has(slides[next]) && tries < count; tries++) next = (next + 1) % count;
+      const img = slides[next];
+      const ticket = ++asked;
+      if (next === current || broken.has(img)) return schedule();
+      load(img);
+      const swap = (): void => {
+        if (ticket !== asked) return;
+        slides[current].removeAttribute('data-active');
+        img.setAttribute('data-active', '');
+        dots[current]?.removeAttribute('aria-current');
+        dots[next]?.setAttribute('aria-current', 'true');
+        current = next;
+        // Have the one after this ready before its turn.
+        load(slides[(current + 1) % count]);
+        schedule();
+      };
+      if (ready(img)) return swap();
+      // Still loading: change when it arrives.
+      window.clearTimeout(timer);
+      img.addEventListener('load', swap, { once: true });
+      img.addEventListener(
+        'error',
+        () => {
+          broken.add(img);
+          img.removeEventListener('load', swap);
+          if (ticket === asked) show(next + 1);
+        },
+        { once: true },
+      );
+    }
+
+    const setPlaying = (value: boolean): void => {
+      playing = value;
+      pauseButton.dataset.state = playing ? 'playing' : 'paused';
+      pauseButton.setAttribute('aria-label', playing ? 'Pause the slideshow' : 'Play the slideshow');
+      schedule();
+    };
+
+    pauseButton.addEventListener('click', () => setPlaying(!playing));
+    dots.forEach((dot, i) => dot.addEventListener('click', () => show(i)));
+    document.addEventListener('visibilitychange', schedule);
+
+    controls.hidden = false;
+    setPlaying(playing);
+    // Fetch the second image once the page itself has finished loading.
+    if (document.readyState === 'complete') load(slides[1]);
+    else window.addEventListener('load', () => load(slides[1]), { once: true });
+  }
+</script>

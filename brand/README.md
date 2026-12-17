@@ -36,3 +36,7 @@ menu stays on one line.
 `public/hero/` holds the home page hero photo (supplied by Web Octopus on
 14 December 2026 as `Excavator_Shaping_the_Earth.png`, 1983 × 793) in four WebP
 sizes (768 to 1983 px wide) and one JPEG for older browsers.
+
+Since 17 December 2026 this is the fallback: the editor's "Home page slider"
+section chooses the images, and this photo shows only while no image is in the
+slider (or the slider cannot be read).

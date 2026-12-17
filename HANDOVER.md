@@ -20,6 +20,10 @@ Written 10 December 2026, updated 11 December 2026 (spreadsheet import and bulk 
   through Resend with a link to the saved enquiry, then sends the customer a
   branded confirmation that repeats nothing they typed (see README,
   "Enquiries: saved, emailed and confirmed").
+- Home page slider (SG-20261217-01): the editor's "Home page slider" section
+  (under Photos) holds up to 8 images that fade one to the next behind the home
+  page heading, which is fixed in `src/pages/index.astro`. With no images the
+  home page shows the built-in photo. See README, "Home page slider".
 - Main categories and subcategories (SG-20261216-01): a main category such as
   Plant Hire or Tool Hire holds subcategories such as Diggers or Gardening, and
   the equipment goes in the subcategories. Set with "Main category" on a
@@ -190,6 +194,7 @@ Applied:
 | SG-20261214-01 | `20261214140123_enquiries` | Enquiries: `public.enquiries` for the Enquiries section. Only the server (service_role, through the form handler with `SUPABASE_SECRET_KEY`) adds rows; editors read, set the status and notes, and delete; visitors and other signed-in users get nothing. Rows older than 12 months are deleted when a new one arrives. Dry run passed on 14 December with TEST rows as a visitor, test-a, an editor and the server, then applied the same day; checked afterwards as a visitor, test-a and an editor. Security advisor: nothing new. |
 | SG-20261215-01 | `20261215120004_technical_sheets` | Technical sheets: `hire_products.datasheet_path`, `datasheet_name`, `datasheet_size` (all set or all empty; visitors may read them) and the public `hire-documents` bucket (PDFs only, 20 MB) where editors upload to their own folder and may see and remove any sheet. Dry run passed on 15 December with TEST rows as an editor, test-a and a visitor; applied the same day; checked afterwards, including a visitor reading every column the equipment pages ask for. Security advisor: nothing new. The website code that reads the columns was deployed after it. |
 | SG-20261216-01 | `20261216142407_subcategories` | Subcategories: `hire_categories.parent_id` (the main category a subcategory is in), a trigger that keeps it to two levels (errors `HC001` and `HC002`), and `private.hire_category_is_published()` so visitors see a subcategory, and the equipment in it, only while its main category is published too. Visitors were given USAGE on the `private` schema and EXECUTE on that one function, nothing else there. A main category cannot be deleted while a subcategory of it stays. Dry run passed on 16 December with TEST rows as an editor, test-a and a visitor; applied the same day; checked afterwards as a visitor, test-a and an editor, with both existing categories and all 11 pieces of equipment unchanged. Security advisor: nothing new. The website code that reads the column was deployed after it. |
+| SG-20261217-01 | `20261217131259_hero_slides` | Home page slider: `public.hero_slides` lists the images that play behind the home page heading (two files each in the existing `hire-images` bucket, the order, which side stays in view, and shown or hidden). Visitors read published images, public columns only; editors add files from their own folder, change focus, order and status, and remove any; other signed-in users get the same as a visitor. No storage change. Dry run passed on 17 December with TEST rows as a visitor, test-a and an editor (a file in another folder, a file name with a space, an unknown focus, setting the uploader and swapping the file were all refused), then applied the same day; structure and grants checked afterwards. Security advisor: nothing new. |
 
 Their dry runs and rollbacks are in `supabase/dryruns/` and `supabase/rollbacks/`.
 The rollbacks have not been tested.

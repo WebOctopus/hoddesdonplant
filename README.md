@@ -58,6 +58,7 @@ the tokens, so it should not need touching for a rebrand.
 | Equipment editor | `src/pages/admin/index.astro`, `src/scripts/admin-equipment.ts`, `src/scripts/admin-catalogue.ts` | Private, at /admin. Categories and equipment |
 | Spreadsheet import and export | `src/scripts/admin-sheets.ts` | "Import and export" in the editor's menu (/admin#import-export). CSV files; every imported change is saved as a draft |
 | Photos library | `src/pages/admin/photos.astro`, `src/scripts/admin-photos.ts`, `src/scripts/admin-media.ts`, `src/scripts/admin-match.ts` | Private, at /admin/photos. Shared equipment photos, matched to equipment by file name (web address, or tonnage and words) |
+| Home page slider | `src/pages/admin/slider.astro`, `src/scripts/admin-slider.ts`, `src/lib/hero.ts`, the hero in `src/pages/index.astro` | Private, at /admin/slider. The images that play behind the heading at the top of the home page: add up to 8, put them in order, hide or delete them, and choose which side of each stays in view when the screen crops it. Each upload is stored twice in the `hire-images` bucket, 2,000 px wide for computers and 1,280 px for phones; the list is `public.hero_slides` (SG-20261217-01). The heading, text and buttons are fixed in `index.astro`. With no images, or if the list cannot be read, the home page shows the built-in photo in `public/hero/`. One image shows without sliding. Several fade every 6 seconds (`SLIDE_SECONDS`), with a Pause button and a dot for each; visitors who ask their device for less motion get it paused. Only the first image loads with the page; each of the others loads just before its turn. |
 | Blog editor | `src/pages/admin/blog.astro`, `src/scripts/admin-blog.ts` | Private, at /admin/blog |
 | Editor menu, sign-in and uploads | `src/components/AdminShell.astro`, `src/scripts/admin-core.ts`, `src/styles/admin.css` | Shared by all the editors. Not indexed. See "The editor's menu" below |
 | Structured data | `src/lib/schema.ts` | LocalBusiness, breadcrumbs, Service, BlogPosting |
@@ -86,6 +87,7 @@ Every editor page has the same menu down the left, in three groups:
 | | (one piece of equipment, linked from an enquiry) | `/admin#product=<id>` |
 | Photos | Photo library | `/admin/photos` |
 | | Match by file name | `/admin/photos#match` |
+| | Home page slider | `/admin/slider` |
 | Blog | Articles | `/admin/blog` |
 | | Write an article | `/admin/blog#new` |
 

@@ -783,6 +783,127 @@ a:hover {
   object-position: 78% 45%;
 }
 
+/* The slider: the editor's images stacked in the photo's place, one showing at a
+   time. --hero-band is the height of the photo band on phones. */
+.hero--photo {
+  --hero-band: clamp(12rem, 52vw, 20rem);
+}
+
+.hero__slides {
+  position: relative;
+  height: var(--hero-band);
+  overflow: hidden;
+}
+
+.hero__slides .hero__slide {
+  position: absolute;
+  inset: 0;
+  height: 100%;
+  opacity: 0;
+  transition: opacity 0.9s ease;
+}
+
+.hero__slides .hero__slide[data-active] {
+  opacity: 1;
+}
+
+.hero__slide[data-focus='left'] {
+  object-position: 22% 45%;
+}
+
+.hero__slide[data-focus='centre'] {
+  object-position: 50% 45%;
+}
+
+/* Pause and the dots sit in the bottom right corner of the photo. */
+.hero__controls {
+  position: absolute;
+  z-index: 1;
+  top: calc(var(--hero-band) - 2.75rem);
+  right: var(--gutter);
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.5rem 0.2rem 0.2rem;
+  border-radius: 999px;
+  background: rgb(5 40 92 / 0.78);
+}
+
+.hero__controls[hidden] {
+  display: none;
+}
+
+.hero__pause {
+  display: grid;
+  place-items: center;
+  width: 1.9rem;
+  height: 1.9rem;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--paper);
+  cursor: pointer;
+}
+
+.hero__pause [data-icon='play'],
+.hero__pause[data-state='paused'] [data-icon='pause'] {
+  display: none;
+}
+
+.hero__pause[data-state='paused'] [data-icon='play'] {
+  display: block;
+}
+
+.hero__dots {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Each dot is a 24px target with a small mark in the middle. */
+.hero__dots button {
+  display: grid;
+  place-items: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.hero__dots button::before {
+  content: '';
+  width: 0.6rem;
+  height: 0.6rem;
+  border: 2px solid var(--paper);
+  border-radius: 50%;
+}
+
+.hero__dots button[aria-current]::before {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.hero__pause:hover,
+.hero__dots button:hover::before {
+  background: rgb(255 255 255 / 0.25);
+}
+
+.hero__pause:focus-visible,
+.hero__dots button:focus-visible {
+  outline: 2px solid var(--paper);
+  outline-offset: 1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero__slides .hero__slide {
+    transition: none;
+  }
+}
+
 @media (min-width: 56rem) {
   .hero__media {
     position: absolute;
@@ -793,6 +914,23 @@ a:hover {
   .hero__media img {
     height: 100%;
     object-position: 75% 40%;
+  }
+
+  .hero__slides {
+    height: auto;
+  }
+
+  .hero__slide[data-focus='left'] {
+    object-position: 25% 40%;
+  }
+
+  .hero__slide[data-focus='centre'] {
+    object-position: 50% 40%;
+  }
+
+  .hero__controls {
+    top: auto;
+    bottom: 1.25rem;
   }
 
   .hero--photo .hero__inner {

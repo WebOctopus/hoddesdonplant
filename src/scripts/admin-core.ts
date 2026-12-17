@@ -30,8 +30,16 @@ export interface Admin {
   notify(message: string, kind?: Kind): void;
   run(task: () => Promise<void>, messages?: Messages): Promise<void>;
   uploadImage(bucket: string, file: File): Promise<string>;
-  /** Like uploadImage, but also returns where the file sits in the bucket. */
-  uploadImageWithPath(bucket: string, file: File): Promise<{ path: string; url: string }>;
+  /**
+   * Like uploadImage, but also returns where the file sits in the bucket.
+   * maxWidth: resize to this width instead of the usual 1600 px. suffix: added to
+   * the end of the stored name, so two sizes of one photo can sit side by side.
+   */
+  uploadImageWithPath(
+    bucket: string,
+    file: File,
+    options?: { maxWidth?: number; suffix?: string },
+  ): Promise<{ path: string; url: string }>;
   dirty: { value: boolean };
   /** Updates the numbers in the menu, such as new enquiries. */
   refreshCounts(): Promise<void>;
@@ -110,12 +118,12 @@ function explain(error: unknown, messages: Messages): string {
   return 'Something went wrong and it was not saved. Check your connection and try again.';
 }
 
-async function prepareImage(file: File): Promise<Blob> {
+async function prepareImage(file: File, maxWidth = MAX_IMAGE_WIDTH): Promise<Blob> {
   if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
     throw new Error('Unsupported image type');
   }
   const bitmap = await createImageBitmap(file);
-  const scale = Math.min(1, MAX_IMAGE_WIDTH / bitmap.width);
+  const scale = Math.min(1, maxWidth / bitmap.width);
   const canvas = document.createElement('canvas');
   canvas.width = Math.round(bitmap.width * scale);
   canvas.height = Math.round(bitmap.height * scale);
@@ -268,13 +276,17 @@ export function startAdmin(options: Options): Admin | null {
     return (await uploadImageWithPath(bucket, file)).url;
   }
 
-  async function uploadImageWithPath(bucket: string, file: File): Promise<{ path: string; url: string }> {
+  async function uploadImageWithPath(
+    bucket: string,
+    file: File,
+    options: { maxWidth?: number; suffix?: string } = {},
+  ): Promise<{ path: string; url: string }> {
     if (!session) throw new Problem('You have been signed out. Sign in again and retry.');
-    const blob = await prepareImage(file);
+    const blob = await prepareImage(file, options.maxWidth);
     const extension = blob.type === 'image/webp' ? 'webp' : 'jpg';
     const base = slugify(file.name.replace(/\.[^.]+$/, '')) || 'image';
     // The first folder is the editor's user id. Storage rules only allow uploads there.
-    const path = `${session.user.id}/${Date.now()}-${base}.${extension}`;
+    const path = `${session.user.id}/${Date.now()}-${base}${options.suffix ?? ''}.${extension}`;
     const { error } = await supabase.storage
       .from(bucket)
       .upload(path, blob, { contentType: blob.type, cacheControl: '31536000', upsert: false });

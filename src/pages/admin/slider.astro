@@ -1,0 +1,70 @@
+---
+// The home page slider: the images that play behind the heading on the home
+// page. Data: public.hero_slides (SG-20261217-01); files in the hire-images bucket.
+import AdminShell from '../../components/AdminShell.astro';
+---
+
+<AdminShell title="Home page slider" current="slider">
+  <section class="admin__panel" data-view="slider" hidden>
+    <div class="admin__heading">
+      <h1>Home page slider</h1>
+    </div>
+
+    <p class="measure">
+      These images play one after another behind the heading at the top of the home page, in the order shown here.
+      The heading, text and buttons stay the same on every image.
+    </p>
+
+    <div class="admin__drop" data-drop>
+      <p><strong>Drop images here</strong></p>
+      <p class="small muted">
+        JPEG, PNG or WebP. Each image is resized for the web and joins the end of the slider straight away.
+      </p>
+      <div class="btn-row">
+        <button class="btn btn--small" type="button" data-action="choose-images">Choose images</button>
+      </div>
+      <input type="file" accept="image/jpeg,image/png,image/webp" multiple hidden data-file="slides" />
+    </div>
+
+    <p class="admin__note measure">
+      Tip: wide landscape photos work best, at least 2,000 pixels across. On a computer the heading covers the left
+      half, so photos with the machine on the right look best. If an image is cropped badly, change "Keep in view".
+    </p>
+
+    <p class="small muted" data-slide-count></p>
+    <p class="muted" data-slides-empty hidden>
+      No images yet. The home page shows its built-in photo until you add one.
+    </p>
+    <ol class="admin__slides" data-slides></ol>
+  </section>
+
+  <template data-slide-template>
+    <li class="admin__slide">
+      <img alt="" loading="lazy" decoding="async" />
+      <div class="admin__slide-body">
+        <p class="admin__slide-title">
+          <strong data-slide-position></strong>
+          <span class="admin__badge" data-slide-status></span>
+        </p>
+        <label class="admin__slide-focus">
+          <span class="small muted">Keep in view</span>
+          <select data-slide-focus>
+            <option value="left">Left side</option>
+            <option value="centre">Centre</option>
+            <option value="right">Right side</option>
+          </select>
+        </label>
+        <span class="admin__mini">
+          <button type="button" data-slide-action="up">Move up</button>
+          <button type="button" data-slide-action="down">Move down</button>
+          <button type="button" data-slide-action="toggle"></button>
+          <button type="button" data-slide-action="delete">Delete</button>
+        </span>
+      </div>
+    </li>
+  </template>
+</AdminShell>
+
+<script>
+  import '../../scripts/admin-slider.ts';
+</script>
