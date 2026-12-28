@@ -3,11 +3,14 @@ import Base from '../../../layouts/Base.astro';
 import PageHero from '../../../components/PageHero.astro';
 import ProductCard from '../../../components/ProductCard.astro';
 import CategoryTabs from '../../../components/CategoryTabs.astro';
+import CategoryCard from '../../../components/CategoryCard.astro';
+import BookingForm from '../../../components/BookingForm.astro';
 import CtaBand from '../../../components/CtaBand.astro';
 import { areas } from '../../../data/areas';
 import { categoryCrumbs, categoryTree, hireName, listCategories, listProducts, parentOf } from '../../../lib/catalogue';
 import { setContentCacheHeaders } from '../../../lib/cache';
-import { breadcrumbSchema } from '../../../lib/schema';
+import { breadcrumbSchema, hireServiceSchema } from '../../../lib/schema';
+import { getSite } from '../../../lib/site-details';
 
 export const prerender = false;
 
@@ -30,6 +33,13 @@ const products = !category
     : await listProducts({ categoryId: category.id });
 const own = category ? products.filter((p) => p.category_id === category.id) : [];
 const sections = subcategories.map((sub) => ({ sub, items: products.filter((p) => p.category_id === sub.id) }));
+// Subcategories with nothing listed yet are shown as cards, which lead to their own page.
+const listed = sections.filter((s) => s.items.length > 0);
+const unlisted = sections.filter((s) => s.items.length === 0).map((s) => s.sub);
+// A category with no equipment is hired as if it were the equipment: its picture
+// with the booking form beside it. It goes back to a list once equipment is published in it.
+const asEquipment = Boolean(category) && !isGroup && products.length === 0;
+const site = await getSite();
 const siblings = parent ? categories.filter((c) => c.parent_id === parent.id) : [];
 const top = parent ?? category;
 const others = categoryTree(categories)
@@ -55,7 +65,20 @@ const crumbs = [
         `${hireName(category.name)} from Hoddesdon Plant Hire, Pindar Road, Hoddesdon.`
       }
       image={category.image_url ?? undefined}
-      schema={[breadcrumbSchema(crumbs)]}
+      schema={[
+        breadcrumbSchema(crumbs),
+        ...(asEquipment
+          ? [
+              hireServiceSchema({
+                name: category.name.replace(/\s+hire$/i, ''),
+                description: category.summary || `${hireName(category.name)} from ${site.name}.`,
+                path: `/hire/${category.slug}`,
+                image: category.image_url,
+                category: parent?.name.replace(/\s+hire$/i, ''),
+              }),
+            ]
+          : []),
+      ]}
     >
       <PageHero title={hireName(category.name)} lede={category.intro ?? category.summary ?? undefined} crumbs={crumbs} />
 
@@ -70,19 +93,15 @@ const crumbs = [
                 {own.map((p) => <li><ProductCard product={p} headingLevel="h2" /></li>)}
               </ul>
             )}
-            {sections.map(({ sub, items }) => (
+            {listed.map(({ sub, items }) => (
               <div class="stack-lg" id={sub.slug}>
                 <div class="group-head">
                   <h2><a href={`/hire/${sub.slug}`}>{sub.name}</a></h2>
                   {sub.summary && <p class="measure">{sub.summary}</p>}
                 </div>
-                {items.length > 0 ? (
-                  <ul class="card-grid">
-                    {items.slice(0, PREVIEW).map((p) => <li><ProductCard product={p} headingLevel="h3" /></li>)}
-                  </ul>
-                ) : (
-                  <p class="muted">Nothing is listed here yet. Call us and we will tell you what is available.</p>
-                )}
+                <ul class="card-grid">
+                  {items.slice(0, PREVIEW).map((p) => <li><ProductCard product={p} headingLevel="h3" /></li>)}
+                </ul>
                 {items.length > PREVIEW && (
                   <p>
                     <a class="more-link" href={`/hire/${sub.slug}`}>
@@ -92,21 +111,48 @@ const crumbs = [
                 )}
               </div>
             ))}
+            {unlisted.length > 0 && (
+              <div class="stack-lg">
+                {listed.length + own.length > 0 && <h2>Also for hire</h2>}
+                <ul class="card-grid">
+                  {unlisted.map((c) => (
+                    <li id={c.slug}>
+                      <CategoryCard category={c} headingLevel={listed.length + own.length > 0 ? 'h3' : 'h2'} />
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        </section>
+      ) : asEquipment ? (
+        <section class="section">
+          <div class="wrap product">
+            <div class="product__gallery">
+              {category.image_url ? (
+                <img src={category.image_url} alt={category.image_alt || category.name} width="1200" height="900" decoding="async" />
+              ) : (
+                <div class="product__placeholder">Photo to follow</div>
+              )}
+            </div>
+            <aside class="product__aside" aria-labelledby="booking-title">
+              <div class="panel stack">
+                <h2 id="booking-title">Ask about hiring</h2>
+                <p class="small muted">
+                  Tell us what you need and we will tell you what is available. Or call{' '}
+                  <a href={`tel:${site.contact.phoneHref}`}>{site.contact.phoneDisplay}</a>.
+                </p>
+                <BookingForm equipment={category.name} categorySlug={category.slug} submitLabel="Send request" />
+              </div>
+            </aside>
           </div>
         </section>
       ) : (
         <section class="section">
           <div class="wrap stack-lg">
-            {products.length > 0 ? (
-              <ul class="card-grid">
-                {products.map((p) => <li><ProductCard product={p} headingLevel="h2" /></li>)}
-              </ul>
-            ) : (
-              <div class="note">
-                <p><strong>Nothing is listed here yet.</strong></p>
-                <p>Call us and we will tell you what is available.</p>
-              </div>
-            )}
+            <ul class="card-grid">
+              {products.map((p) => <li><ProductCard product={p} headingLevel="h2" /></li>)}
+            </ul>
           </div>
         </section>
       )}

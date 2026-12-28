@@ -1,7 +1,7 @@
 import type { APIRoute } from 'astro';
 import { RESEND_API_KEY, ENQUIRY_TO_EMAIL, ENQUIRY_FROM_EMAIL, SUPABASE_SECRET_KEY } from 'astro:env/server';
 import { site } from '../../config/site';
-import { getProduct, makeAndModel } from '../../lib/catalogue';
+import { getCategory, getProduct, makeAndModel } from '../../lib/catalogue';
 import { defaultSite, getSite, type SiteDetails } from '../../lib/site-details';
 import {
   addressOf,
@@ -34,11 +34,15 @@ export const prerender = false;
 
 const redirect = (path: string) => new Response(null, { status: 303, headers: { Location: path, 'Cache-Control': 'no-store' } });
 
-/** The equipment as the catalogue has it, or null if it cannot be confirmed in time. */
-async function checkedEquipment(s: Submission): Promise<{ id: string; name: string } | null> {
-  if (s.kind !== 'booking' || !s.equipmentCategory || !s.equipmentSlug) return null;
+/** The equipment (or the category, for a page with none) as the catalogue has it, or null if it cannot be confirmed in time. */
+async function checkedEquipment(s: Submission): Promise<{ id: string | null; name: string } | null> {
+  if (s.kind !== 'booking' || !s.equipmentCategory) return null;
   const timeout = new Promise<null>((resolve) => setTimeout(() => resolve(null), 1000));
   try {
+    if (!s.equipmentSlug) {
+      const category = await Promise.race([getCategory(s.equipmentCategory), timeout]);
+      return category ? { id: null, name: category.name } : null;
+    }
     const product = await Promise.race([getProduct(s.equipmentCategory, s.equipmentSlug), timeout]);
     if (!product) return null;
     return { id: product.id, name: [product.title, makeAndModel(product)].filter(Boolean).join(' - ') };

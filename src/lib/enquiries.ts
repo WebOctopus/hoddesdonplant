@@ -105,9 +105,10 @@ export function parseSubmission(data: FormData): ParseResult {
     if (!submission.jobLocation) return { ok: false, reason: 'invalid', detail: 'job location missing' };
   }
 
+  // A category page with no equipment sends its category and no equipment slug.
   // Slugs that are not slugs are ignored rather than rejected: the booking still
   // goes through, the equipment name just is not checked.
-  if (!SLUG.test(submission.equipmentCategory) || !SLUG.test(submission.equipmentSlug)) {
+  if (!SLUG.test(submission.equipmentCategory) || (submission.equipmentSlug && !SLUG.test(submission.equipmentSlug))) {
     submission.equipmentCategory = '';
     submission.equipmentSlug = '';
   }

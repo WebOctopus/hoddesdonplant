@@ -1,5 +1,6 @@
 ---
-// "Request to book" form on each equipment page. It is a request, not a
+// "Request to book" form on each equipment page, and on a category page that has no
+// equipment listed (then there is no productSlug). It is a request, not a
 // confirmed booking: there is no live availability and no payment. The client
 // replies to confirm. Posts to /api/enquiry, which emails it through Resend.
 // Field names are read in src/lib/enquiries.ts: change them in both places.
@@ -11,10 +12,11 @@ import { HIRE_LENGTHS } from '../lib/enquiries';
 interface Props {
   equipment: string;
   categorySlug: string;
-  productSlug: string;
+  productSlug?: string;
+  submitLabel?: string;
 }
 
-const { equipment, categorySlug, productSlug } = Astro.props;
+const { equipment, categorySlug, productSlug = '', submitLabel = 'Request to book' } = Astro.props;
 ---
 
 <form method="POST" action="/api/enquiry">
@@ -85,6 +87,6 @@ const { equipment, categorySlug, productSlug } = Astro.props;
     <a href="/privacy">privacy notice</a>.
   </p>
   <div class="btn-row" style="margin-top: 1.1rem">
-    <button class="btn" type="submit">Request to book</button>
+    <button class="btn" type="submit">{submitLabel}</button>
   </div>
 </form>
