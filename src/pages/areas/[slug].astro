@@ -3,11 +3,13 @@ import Base from '../../layouts/Base.astro';
 import PageHero from '../../components/PageHero.astro';
 import CategoryCard from '../../components/CategoryCard.astro';
 import EnquiryForm from '../../components/EnquiryForm.astro';
-import { site, mapsUrl } from '../../config/site';
+import { getSite } from '../../lib/site-details';
 import { areas, getArea } from '../../data/areas';
 import { categoryTree, listCategories } from '../../lib/catalogue';
 import { setContentCacheHeaders } from '../../lib/cache';
 import { breadcrumbSchema } from '../../lib/schema';
+
+const site = await getSite();
 
 // The town copy is fixed (src/data/areas.ts) but the category links come from
 // the catalogue, so the page is rendered on demand to keep them current.
@@ -46,7 +48,7 @@ const crumbs = [
               <dt>Depot</dt>
               <dd>
                 {site.address.street}, {site.address.town}, {site.address.postcode}<br />
-                <a href={mapsUrl} rel="noopener">Open in Google Maps</a>
+                <a href={site.mapsUrl} rel="noopener">Open in Google Maps</a>
               </dd>
             </div>
             <div>

@@ -10,6 +10,7 @@ import Footer from '../components/Footer.astro';
 import ChatWidget from '../components/ChatWidget.astro';
 import { site } from '../config/site';
 import { businessSchema } from '../lib/schema';
+import { getSite } from '../lib/site-details';
 
 interface Props {
   title: string;
@@ -32,7 +33,7 @@ const path = rawPath === '/' ? '/' : rawPath.replace(/\/$/, '');
 const canonical = new URL(canonicalPath ?? path, site.url).href;
 const fullTitle = title.includes(site.name) ? title : `${title} | ${site.name}`;
 const imageUrl = image ? (image.startsWith('http') ? image : new URL(image, site.url).href) : null;
-const graph = hidden ? [] : [businessSchema(), ...schema];
+const graph = hidden ? [] : [businessSchema(await getSite()), ...schema];
 const toJsonLd = (item: Record<string, unknown>) => JSON.stringify(item).replace(/</g, '\\u003c');
 ---
 

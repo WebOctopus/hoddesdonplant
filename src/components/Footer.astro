@@ -1,7 +1,9 @@
 ---
 import Logo from './Logo.astro';
-import { site, mapsUrl } from '../config/site';
+import { getSite } from '../lib/site-details';
 import { areas } from '../data/areas';
+
+const site = await getSite();
 
 const year = new Date().getFullYear();
 ---
@@ -39,10 +41,11 @@ const year = new Date().getFullYear();
           <li>{site.address.street}</li>
           <li>{site.address.town}, {site.address.county}</li>
           <li>{site.address.postcode}</li>
-          <li><a href={mapsUrl} rel="noopener">Open in Google Maps</a></li>
+          <li><a href={site.mapsUrl} rel="noopener">Open in Google Maps</a></li>
           <li style="margin-top: 1rem"><a href={`tel:${site.contact.phoneHref}`}>{site.contact.phoneDisplay}</a></li>
+          {site.otherPhone && <li>{site.otherPhone.label}: <a href={`tel:${site.otherPhone.href}`}>{site.otherPhone.display}</a></li>}
           {site.contact.email && <li><a href={`mailto:${site.contact.email}`}>{site.contact.email}</a></li>}
-          {site.social.facebook && <li><a href={site.social.facebook} rel="noopener">Facebook</a></li>}
+          {site.socials.map((s) => <li><a href={s.href} rel="noopener">{s.label}</a></li>)}
         </ul>
       </div>
     </div>

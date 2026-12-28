@@ -1,11 +1,12 @@
 import { site } from '../config/site';
 import { areas } from '../data/areas';
+import type { SiteDetails } from './site-details';
 
 type Json = Record<string, unknown>;
 
 const businessId = `${site.url}/#business`;
 
-export function businessSchema(): Json {
+export function businessSchema(site: SiteDetails): Json {
   const hours = site.hours.filter((h) => h.schema);
   return {
     '@context': 'https://schema.org',
@@ -38,7 +39,7 @@ export function businessSchema(): Json {
           })),
         }
       : {}),
-    ...(site.social.facebook ? { sameAs: [site.social.facebook] } : {}),
+    ...(site.socials.length > 0 ? { sameAs: site.socials.map((s) => s.href) } : {}),
   };
 }
 

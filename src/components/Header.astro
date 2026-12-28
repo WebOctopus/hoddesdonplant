@@ -1,8 +1,11 @@
 ---
 import Logo from './Logo.astro';
 import HireIcon from './HireIcon.astro';
-import { site, mainNav } from '../config/site';
+import { mainNav } from '../config/site';
+import { getSite } from '../lib/site-details';
 import { categoryTree, listCategories } from '../lib/catalogue';
+
+const site = await getSite();
 
 const current = Astro.url.pathname.replace(/\.html$/, '').replace(/\/$/, '') || '/';
 const isCurrent = (href: string) => current === href || current.startsWith(`${href}/`);

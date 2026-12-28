@@ -11,6 +11,7 @@
 
 import { renderEmail, renderText } from './email-layout';
 import { site } from '../config/site';
+import { defaultSite, type SiteDetails } from './site-details';
 
 export type FormKind = 'enquiry' | 'booking';
 
@@ -153,7 +154,7 @@ function telHref(phone: string): string | null {
  * The email to the business, with everything the customer typed. editorUrl,
  * when the enquiry was saved, links straight to it in the editor.
  */
-export function buildEmail(s: Submission, origin: string, editorUrl: string | null = null): EmailContent {
+export function buildEmail(s: Submission, origin: string, editorUrl: string | null = null, business: SiteDetails = defaultSite): EmailContent {
   const rows: [string, string][] =
     s.kind === 'booking'
       ? [
@@ -185,6 +186,7 @@ export function buildEmail(s: Submission, origin: string, editorUrl: string | nu
   const tel = telHref(s.phone);
 
   const html = renderEmail({
+    business,
     origin,
     preheader: `${s.name}, ${s.phone}`,
     heading,
@@ -196,6 +198,7 @@ export function buildEmail(s: Submission, origin: string, editorUrl: string | nu
     smallPrint,
   });
   const text = renderText({
+    business,
     origin,
     heading,
     rows,
@@ -212,12 +215,17 @@ export function buildEmail(s: Submission, origin: string, editorUrl: string | nu
  * The confirmation to the customer. Contains nothing the visitor typed except
  * what has been checked: see the note at the top of this file.
  */
-export function buildConfirmation(s: Submission, origin: string, checkedEquipment: string | null): EmailContent {
+export function buildConfirmation(
+  s: Submission,
+  origin: string,
+  checkedEquipment: string | null,
+  business: SiteDetails = defaultSite,
+): EmailContent {
   const name = firstName(s.name);
   const greeting = name ? `Hi ${name},` : 'Hello,';
   // A non-breaking space keeps the number on one line on phones.
-  const phone = site.contact.phoneDisplay.replace(/ /g, '\u00A0');
-  const button = { label: `Call ${site.contact.phoneDisplay}`, href: `tel:${site.contact.phoneHref}` };
+  const phone = business.contact.phoneDisplay.replace(/ /g, '\u00A0');
+  const button = { label: `Call ${business.contact.phoneDisplay}`, href: `tel:${business.contact.phoneHref}` };
   const signOff = ['Thanks,', `The team at ${site.name}`];
 
   if (s.kind === 'booking') {
@@ -237,8 +245,8 @@ export function buildConfirmation(s: Submission, origin: string, checkedEquipmen
     const smallPrint = `You're getting this email because this address was used to send a booking request on the ${site.name} website. If that wasn't you, you can ignore it.`;
     return {
       subject: "We've received your booking request",
-      html: renderEmail({ origin, preheader: paragraphs[0], heading, greeting, paragraphs, rows, paragraphsAfter, button, signOff, smallPrint }),
-      text: renderText({ origin, heading, greeting, paragraphs, rows, paragraphsAfter, signOff, smallPrint }),
+      html: renderEmail({ business, origin, preheader: paragraphs[0], heading, greeting, paragraphs, rows, paragraphsAfter, button, signOff, smallPrint }),
+      text: renderText({ business, origin, heading, greeting, paragraphs, rows, paragraphsAfter, signOff, smallPrint }),
     };
   }
 
@@ -248,8 +256,8 @@ export function buildConfirmation(s: Submission, origin: string, checkedEquipmen
   const smallPrint = `You're getting this email because this address was used to send an enquiry on the ${site.name} website. If that wasn't you, you can ignore it.`;
   return {
     subject: "We've received your enquiry",
-    html: renderEmail({ origin, preheader: paragraphs[0], heading, greeting, paragraphs, paragraphsAfter, button, signOff, smallPrint }),
-    text: renderText({ origin, heading, greeting, paragraphs, paragraphsAfter, signOff, smallPrint }),
+    html: renderEmail({ business, origin, preheader: paragraphs[0], heading, greeting, paragraphs, paragraphsAfter, button, signOff, smallPrint }),
+    text: renderText({ business, origin, heading, greeting, paragraphs, paragraphsAfter, signOff, smallPrint }),
   };
 }
 

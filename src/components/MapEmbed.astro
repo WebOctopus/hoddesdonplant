@@ -1,14 +1,16 @@
 ---
-import { site, mapsEmbedUrl, mapsUrl, fullAddress } from '../config/site';
+import { getSite } from '../lib/site-details';
+
+const site = await getSite();
 ---
 
-<div class="map" data-map data-src={mapsEmbedUrl} data-title={`Map showing ${site.name} at ${fullAddress()}`}>
+<div class="map" data-map data-src={site.mapsEmbedUrl} data-title={`Map showing ${site.name} at ${site.fullAddress}`}>
   <div class="map__placeholder">
-    <p><strong>{fullAddress()}</strong></p>
+    <p><strong>{site.fullAddress}</strong></p>
     <p class="small muted">The map is provided by Google and only loads if you ask for it.</p>
     <div class="btn-row">
       <button class="btn btn--ghost btn--small" type="button" data-map-load>Show the map</button>
-      <a class="btn btn--ghost btn--small" href={mapsUrl} rel="noopener">Open in Google Maps</a>
+      <a class="btn btn--ghost btn--small" href={site.mapsUrl} rel="noopener">Open in Google Maps</a>
     </div>
   </div>
 </div>

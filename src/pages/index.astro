@@ -3,11 +3,13 @@ import Base from '../layouts/Base.astro';
 import CategoryCard from '../components/CategoryCard.astro';
 import ProductCard from '../components/ProductCard.astro';
 import CtaBand from '../components/CtaBand.astro';
-import { site, mapsUrl } from '../config/site';
+import { getSite } from '../lib/site-details';
 import { areas } from '../data/areas';
 import { categoryTree, listCategories, listProducts } from '../lib/catalogue';
 import { listHeroSlides } from '../lib/hero';
 import { setContentCacheHeaders } from '../lib/cache';
+
+const site = await getSite();
 
 // Rendered on demand so the categories, featured equipment and slider images are always current.
 export const prerender = false;
@@ -189,7 +191,7 @@ setContentCacheHeaders(Astro.response.headers);
           <dt>Address</dt>
           <dd>
             {site.address.street}, {site.address.town}, {site.address.county}, {site.address.postcode}<br />
-            <a href={mapsUrl} rel="noopener">Open in Google Maps</a>
+            <a href={site.mapsUrl} rel="noopener">Open in Google Maps</a>
           </dd>
         </div>
         <div>

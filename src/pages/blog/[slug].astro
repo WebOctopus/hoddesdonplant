@@ -6,7 +6,9 @@ import CtaBand from '../../components/CtaBand.astro';
 import { getPost, listPosts, formatDate } from '../../lib/posts';
 import { setContentCacheHeaders } from '../../lib/cache';
 import { articleSchema, breadcrumbSchema } from '../../lib/schema';
-import { site } from '../../config/site';
+import { getSite } from '../../lib/site-details';
+
+const site = await getSite();
 
 export const prerender = false;
 

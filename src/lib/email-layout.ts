@@ -7,7 +7,8 @@
 // site is running on: the netlify.app address today, the real domain after the
 // switch.
 
-import { site, fullAddress } from '../config/site';
+import { site } from '../config/site';
+import type { SiteDetails } from './site-details';
 
 const COLOUR = {
   brand: '#084397',
@@ -27,6 +28,8 @@ export const escapeHtml = (value: string) =>
   value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 export interface EmailLayout {
+  /** The phone number and address for the foot of the email. */
+  business: SiteDetails;
   /** The address the site is running on, for example https://hoddesdonplant.co.uk */
   origin: string;
   /** Shown as the preview line in the inbox, after the subject. */
@@ -130,8 +133,8 @@ ${signOff}
 <tr><td class="pad" bgcolor="${COLOUR.dark}" style="background: ${COLOUR.dark}; padding: 24px 32px; font-family: ${FONT}; font-size: 13px; line-height: 1.7; color: ${COLOUR.footerText};">
 <strong style="color: #ffffff; font-size: 14px;">${escapeHtml(site.name)}</strong><br>
 ${escapeHtml(since)}<br>
-${escapeHtml(fullAddress())}<br>
-<a href="tel:${escapeHtml(site.contact.phoneHref)}" style="color: ${COLOUR.footerLink}; text-decoration: none;">${escapeHtml(site.contact.phoneDisplay)}</a>
+${escapeHtml(layout.business.fullAddress)}<br>
+<a href="tel:${escapeHtml(layout.business.contact.phoneHref)}" style="color: ${COLOUR.footerLink}; text-decoration: none;">${escapeHtml(layout.business.contact.phoneDisplay)}</a>
 &nbsp;&middot;&nbsp;
 <a href="${escapeHtml(origin)}/" style="color: ${COLOUR.footerLink}; text-decoration: none;">${escapeHtml(host)}</a>
 </td></tr>
@@ -163,8 +166,8 @@ export function renderText(
     ...(layout.signOff?.length ? [...layout.signOff, ''] : []),
     '--',
     site.name,
-    fullAddress(),
-    `${site.contact.phoneDisplay} | ${host}`,
+    layout.business.fullAddress,
+    `${layout.business.contact.phoneDisplay} | ${host}`,
     '',
     layout.smallPrint,
   ].join('\n');

@@ -1,6 +1,10 @@
 // One place for everything that is likely to change: contact details, hours,
 // the launch switch and the navigation. Pages read from here, so edit once.
 //
+// The phone number, address and Facebook link here are only the fallback: the
+// client changes the live ones in the editor at /admin/about, and pages read them
+// with getSite() from src/lib/site-details.ts.
+//
 // Anything marked TODO is a placeholder that the client has not confirmed yet.
 // Empty strings and empty lists are hidden on the site, so nothing unconfirmed
 // is shown as fact.
@@ -77,15 +81,3 @@ export const mainNav = [
   { href: '/blog', label: 'Blog' },
   { href: '/contact', label: 'Contact' },
 ];
-
-export const mapsUrl =
-  'https://www.google.com/maps/search/?api=1&query=' +
-  encodeURIComponent('Hoddesdon Plant Hire, Unit 21 Pindar Road, Hoddesdon EN11 0DE');
-
-export const mapsEmbedUrl =
-  'https://www.google.com/maps?q=' + encodeURIComponent('Unit 21 Pindar Road, Hoddesdon EN11 0DE') + '&output=embed';
-
-export function fullAddress(): string {
-  const a = site.address;
-  return `${a.street}, ${a.town}, ${a.county}, ${a.postcode}`;
-}

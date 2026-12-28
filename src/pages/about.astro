@@ -2,12 +2,18 @@
 import Base from '../layouts/Base.astro';
 import PageHero from '../components/PageHero.astro';
 import CtaBand from '../components/CtaBand.astro';
-import { site, mapsUrl } from '../config/site';
+import MapEmbed from '../components/MapEmbed.astro';
+import { cleanHtml } from '../lib/html';
+import { getSite } from '../lib/site-details';
 import { breadcrumbSchema } from '../lib/schema';
 import { setContentCacheHeaders } from '../lib/cache';
 
 const crumbs = [{ label: 'About', href: '/about' }];
-const since = site.establishedYear ? `since ${site.establishedYear}` : 'for decades';
+
+// The text, phone numbers, address, map and social media are changed at /admin/about.
+const site = await getSite();
+// The editor's headings are h3; straight under the page title they are h2.
+const text = cleanHtml(site.about.html).replace(/<(\/?)h3>/g, '<$1h2>');
 
 // Rendered on demand, like the pages that read the catalogue, because the menu in
 // the header lists the hire categories: a category added in the editor then shows
@@ -23,32 +29,13 @@ setContentCacheHeaders(Astro.response.headers);
 >
   <PageHero
     title="About us"
-    lede={`A family-run hire depot that has been part of Hoddesdon ${since}.`}
+    lede={site.about.intro}
     crumbs={crumbs}
   />
 
   <section class="section">
     <div class="wrap split split--wide-first">
-      <!-- DRAFT COPY. Replace with the real story once the client has supplied it:
-           who started the business and when, who runs it now, how long the team
-           has worked there, and what regular customers come back for. -->
-      <div class="prose">
-        <h2>A local depot, not a call centre</h2>
-        <p>
-          {site.name} hires mini diggers, dumpers, landscaping equipment and tools from a depot on the Pindar Road
-          industrial estate. When you ring, you speak to the people who look after the equipment.
-        </p>
-        <p>
-          Our customers are builders, groundworkers and landscapers who need a machine they can rely on, and
-          homeowners taking on a job themselves for the first time. Both get the same straight advice on what will
-          do the job and what will not.
-        </p>
-        <h2>Who we hire to</h2>
-        <p>
-          Trade and DIY customers within about {site.serviceRadiusMiles} miles of Hoddesdon. See the
-          <a href="/areas">areas we cover</a>.
-        </p>
-      </div>
+      <div class="prose" set:html={text} />
       <dl class="facts">
         {site.establishedYear && (
           <div>
@@ -62,13 +49,29 @@ setContentCacheHeaders(Astro.response.headers);
             {site.address.street}<br />
             {site.address.town}, {site.address.county}<br />
             {site.address.postcode}<br />
-            <a href={mapsUrl} rel="noopener">Open in Google Maps</a>
+            <a href={site.mapsUrl} rel="noopener">Open in Google Maps</a>
           </dd>
         </div>
         <div>
           <dt>Phone</dt>
           <dd><a href={`tel:${site.contact.phoneHref}`}>{site.contact.phoneDisplay}</a></dd>
         </div>
+        {site.otherPhone && (
+          <div>
+            <dt>{site.otherPhone.label}</dt>
+            <dd><a href={`tel:${site.otherPhone.href}`}>{site.otherPhone.display}</a></dd>
+          </div>
+        )}
+        {site.socials.length > 0 && (
+          <div>
+            <dt>Follow us</dt>
+            <dd>
+              <ul class="facts__links">
+                {site.socials.map((s) => <li><a href={s.href} rel="noopener">{s.label}</a></li>)}
+              </ul>
+            </dd>
+          </div>
+        )}
         {
           site.hours.map((h) => (
             <div>
@@ -78,6 +81,13 @@ setContentCacheHeaders(Astro.response.headers);
           ))
         }
       </dl>
+    </div>
+  </section>
+
+  <section class="section--tight">
+    <div class="wrap stack">
+      <h2>Find us</h2>
+      <MapEmbed />
     </div>
   </section>
 

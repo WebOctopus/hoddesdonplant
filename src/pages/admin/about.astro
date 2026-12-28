@@ -1,0 +1,141 @@
+---
+// The About us text, phone numbers, address, map and social media.
+// Data: the single row in public.site_details (SG-20261228-01).
+import AdminShell from '../../components/AdminShell.astro';
+import { SOCIALS } from '../../lib/business';
+---
+
+<AdminShell title="About and contact" current="about">
+  <section class="admin__panel" data-view="about" hidden>
+    <div class="admin__heading">
+      <h1>About and contact</h1>
+      <p class="small muted" data-saved-at></p>
+    </div>
+
+    <form data-form="details" class="admin__editor" novalidate>
+      <div class="admin__main admin__sections">
+        <fieldset>
+          <legend>About us page</legend>
+          <div class="field">
+            <label for="about-intro">
+              Introduction{' '}
+              <span class="hint">One sentence, shown under the page title.</span>
+            </label>
+            <textarea id="about-intro" name="about_intro" maxlength="300" rows="2"></textarea>
+          </div>
+          <div class="field admin__rt" data-rich-text>
+            <span class="admin__label" id="about-label">Your story</span>
+            <div class="admin__toolbar" role="toolbar" aria-label="Formatting" data-rt-toolbar>
+              <button type="button" data-rt-cmd="heading">Heading</button>
+              <button type="button" data-rt-cmd="bold">Bold</button>
+              <button type="button" data-rt-cmd="italic">Italic</button>
+              <button type="button" data-rt-cmd="bullet">Bullet list</button>
+              <button type="button" data-rt-cmd="ordered">Numbered list</button>
+              <button type="button" data-rt-cmd="link">Link</button>
+              <button type="button" data-rt-cmd="undo">Undo</button>
+              <button type="button" data-rt-cmd="redo">Redo</button>
+            </div>
+            <div class="admin__inline" data-rt-link hidden>
+              <label for="about-link">Link address</label>
+              <input id="about-link" type="url" placeholder="https://" />
+              <button class="btn btn--small" type="button" data-rt-action="apply">Add link</button>
+              <button class="btn btn--ghost btn--small" type="button" data-rt-action="remove">Remove link</button>
+            </div>
+            <div class="admin__body prose" data-rt-body aria-labelledby="about-label"></div>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Phone numbers</legend>
+          <div class="field">
+            <label for="phone">
+              Main phone{' '}
+              <span class="hint">Shown at the top of every page, on the call buttons and in emails to customers.</span>
+            </label>
+            <input id="phone" name="phone" type="tel" maxlength="24" required />
+          </div>
+          <div class="admin__field-row">
+            <div class="field">
+              <label for="phone-other">
+                Second phone (optional){' '}
+                <span class="hint">Shown on the About and Contact pages and in the footer.</span>
+              </label>
+              <input id="phone-other" name="phone_other" type="tel" maxlength="24" />
+            </div>
+            <div class="field">
+              <label for="phone-other-label">
+                What to call it{' '}
+                <span class="hint">For example Mobile, or Out of hours.</span>
+              </label>
+              <input id="phone-other-label" name="phone_other_label" type="text" maxlength="30" />
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Address and map</legend>
+          <div class="field">
+            <label for="address-street">Unit and street</label>
+            <input id="address-street" name="address_street" type="text" maxlength="120" required />
+          </div>
+          <div class="admin__field-row">
+            <div class="field">
+              <label for="address-town">Town</label>
+              <input id="address-town" name="address_town" type="text" maxlength="60" required />
+            </div>
+            <div class="field">
+              <label for="address-county">County</label>
+              <input id="address-county" name="address_county" type="text" maxlength="60" required />
+            </div>
+            <div class="field">
+              <label for="address-postcode">Postcode</label>
+              <input id="address-postcode" name="address_postcode" type="text" maxlength="10" required />
+            </div>
+          </div>
+          <div class="field">
+            <label for="map-search">
+              Map search (optional){' '}
+              <span class="hint">
+                The Google map finds the address above. If the pin is in the wrong place, type what you would search
+                for in Google Maps here, such as your business name and town.
+              </span>
+            </label>
+            <input id="map-search" name="map_search" type="text" maxlength="200" />
+          </div>
+          <div class="btn-row">
+            <button class="btn btn--ghost btn--small" type="button" data-action="preview-map">Check the map</button>
+          </div>
+          <div class="admin__map" data-map-preview hidden></div>
+        </fieldset>
+
+        <fieldset>
+          <legend>Social media</legend>
+          <p class="small muted">
+            Paste the address of each page you have. Leave the others empty and they will not show on the website.
+          </p>
+          {
+            SOCIALS.map((s) => (
+              <div class="field">
+                <label for={s.column}>{s.label}</label>
+                <input id={s.column} name={s.column} type="url" maxlength="300" placeholder={`https://www.${s.hosts[0]}/`} />
+              </div>
+            ))
+          }
+        </fieldset>
+      </div>
+
+      <aside class="admin__side stack">
+        <div class="btn-row">
+          <button class="btn" type="submit">Save changes</button>
+        </div>
+        <p class="small muted">Changes go live as soon as you save, within about a minute.</p>
+        <p class="small"><a href="/about" rel="noopener" target="_blank">View the About page</a></p>
+        <p class="small"><a href="/contact" rel="noopener" target="_blank">View the Contact page</a></p>
+      </aside>
+    </form>
+  </section>
+</AdminShell>
+
+<script>
+  import '../../scripts/admin-about.ts';
+</script>

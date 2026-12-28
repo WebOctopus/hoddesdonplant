@@ -4,10 +4,12 @@ import PageHero from '../../../components/PageHero.astro';
 import ProductCard from '../../../components/ProductCard.astro';
 import BookingForm from '../../../components/BookingForm.astro';
 import TechSheet from '../../../components/TechSheet.astro';
-import { site } from '../../../config/site';
+import { getSite } from '../../../lib/site-details';
 import { categoryCrumbs, getProduct, listCategories, listProducts, makeAndModel, productPath } from '../../../lib/catalogue';
 import { setContentCacheHeaders } from '../../../lib/cache';
 import { breadcrumbSchema, hireServiceSchema } from '../../../lib/schema';
+
+const site = await getSite();
 
 export const prerender = false;
 

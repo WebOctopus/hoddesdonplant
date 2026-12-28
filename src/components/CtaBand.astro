@@ -1,5 +1,7 @@
 ---
-import { site } from '../config/site';
+import { getSite } from '../lib/site-details';
+
+const site = await getSite();
 
 interface Props {
   title?: string;

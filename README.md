@@ -40,7 +40,7 @@ the tokens, so it should not need touching for a rebrand.
 
 | Part | Where | Notes |
 | --- | --- | --- |
-| Contact details, hours, launch switch, navigation | `src/config/site.ts` | Edit once, used everywhere. Empty values are hidden on the site |
+| Contact details, hours, launch switch, navigation | `src/config/site.ts` | The live phone number, address and social links are changed in the editor (see "About and contact"); the ones here are the fallback. Edit once, used everywhere. Empty values are hidden on the site |
 | Town pages | `src/data/areas.ts` | One entry per page at `/areas/<slug>`. Added to the footer and sitemap automatically |
 | Hire catalogue | `src/lib/catalogue.ts`, `src/pages/hire/` | Categories and equipment from Supabase, rendered on demand |
 | Main categories and subcategories | `hire_categories.parent_id` (SG-20261216-01), `categoryTree()` in `src/lib/catalogue.ts`, `src/components/CategoryTabs.astro` | Two levels: a main category (Plant Hire, Tool Hire) holds subcategories (Diggers, Gardening), and equipment goes in the subcategories. Every category has its own page at `/hire/<web address>`, and equipment stays at `/hire/<its category>/<its web address>`. A main category's page shows a section for each subcategory (four machines each, with a link to the rest); the subcategories are also tabs under the page header. A subcategory is only on the website while it and its main category are both published: the database enforces that, and the equipment follows. In the editor: the "Main category" choice on a category, and the "Main category" column of the categories spreadsheet |
@@ -59,6 +59,7 @@ the tokens, so it should not need touching for a rebrand.
 | Spreadsheet import and export | `src/scripts/admin-sheets.ts` | "Import and export" in the editor's menu (/admin#import-export). CSV files; every imported change is saved as a draft |
 | Photos library | `src/pages/admin/photos.astro`, `src/scripts/admin-photos.ts`, `src/scripts/admin-media.ts`, `src/scripts/admin-match.ts` | Private, at /admin/photos. Shared equipment photos, matched to equipment by file name (web address, or tonnage and words) |
 | Home page slider | `src/pages/admin/slider.astro`, `src/scripts/admin-slider.ts`, `src/lib/hero.ts`, the hero in `src/pages/index.astro` | Private, at /admin/slider. The images that play behind the heading at the top of the home page: add up to 8, put them in order, hide or delete them, and choose which side of each stays in view when the screen crops it. Each upload is stored twice in the `hire-images` bucket, 2,000 px wide for computers and 1,280 px for phones; the list is `public.hero_slides` (SG-20261217-01). The heading, text and buttons are fixed in `index.astro`. With no images, or if the list cannot be read, the home page shows the built-in photo in `public/hero/`. One image shows without sliding. Several fade every 6 seconds (`SLIDE_SECONDS`), with a Pause button and a dot for each; visitors who ask their device for less motion get it paused. Only the first image loads with the page; each of the others loads just before its turn. |
+| About and contact | `src/pages/admin/about.astro`, `src/scripts/admin-about.ts`, `src/lib/site-details.ts`, `src/lib/business.ts`, `src/data/about.ts` | Private, at /admin/about. The About us text, main and second phone, address, Google map and social media. One row in `public.site_details` (SG-20261228-01). Pages and emails read it with `getSite()`; if it cannot be read they use the last good copy, then `src/config/site.ts` and `src/data/about.ts`. Town copy that names Pindar Road or Hoddesdon in a sentence is fixed in the code and does not follow the address. |
 | Blog editor | `src/pages/admin/blog.astro`, `src/scripts/admin-blog.ts` | Private, at /admin/blog |
 | Editor menu, sign-in and uploads | `src/components/AdminShell.astro`, `src/scripts/admin-core.ts`, `src/styles/admin.css` | Shared by all the editors. Not indexed. See "The editor's menu" below |
 | Structured data | `src/lib/schema.ts` | LocalBusiness, breadcrumbs, Service, BlogPosting |
@@ -88,6 +89,7 @@ Every editor page has the same menu down the left, in three groups:
 | Photos | Photo library | `/admin/photos` |
 | | Match by file name | `/admin/photos#match` |
 | | Home page slider | `/admin/slider` |
+| Website | About and contact | `/admin/about` |
 | Blog | Articles | `/admin/blog` |
 | | Write an article | `/admin/blog#new` |
 

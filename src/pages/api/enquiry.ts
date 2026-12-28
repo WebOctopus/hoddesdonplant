@@ -2,6 +2,7 @@ import type { APIRoute } from 'astro';
 import { RESEND_API_KEY, ENQUIRY_TO_EMAIL, ENQUIRY_FROM_EMAIL, SUPABASE_SECRET_KEY } from 'astro:env/server';
 import { site } from '../../config/site';
 import { getProduct, makeAndModel } from '../../lib/catalogue';
+import { defaultSite, getSite, type SiteDetails } from '../../lib/site-details';
 import {
   addressOf,
   buildConfirmation,
@@ -27,7 +28,7 @@ import { enquiryRow, pagePath, recordEmailSent, saveEnquiry, type StoreSettings 
 // either is enough to thank the visitor and send their confirmation.
 //
 // Netlify stops a request after 10 seconds, so each step has a time limit:
-// catalogue check 1s, saving 2s, email to the business 4s, then recording whether
+// catalogue check and business details 1s (side by side), saving 2s, email to the business 4s, then recording whether
 // that email went out and the confirmation together, 2.5s at most.
 export const prerender = false;
 
@@ -44,6 +45,11 @@ async function checkedEquipment(s: Submission): Promise<{ id: string; name: stri
   } catch {
     return null;
   }
+}
+
+/** The phone number and address for the emails, or the built-in ones if they are slow to load. */
+function businessDetails(): Promise<SiteDetails> {
+  return Promise.race([getSite(), new Promise<SiteDetails>((resolve) => setTimeout(() => resolve(defaultSite), 1000))]);
 }
 
 export const POST: APIRoute = async ({ request }) => {
@@ -84,7 +90,7 @@ export const POST: APIRoute = async ({ request }) => {
   const origin = new URL(request.url).origin;
 
   // Use the catalogue's name for the equipment when it can be confirmed.
-  const equipment = await checkedEquipment(submission);
+  const [equipment, business] = await Promise.all([checkedEquipment(submission), businessDetails()]);
   if (equipment) submission.equipment = equipment.name;
 
   // 1. Save it for the editor.
@@ -107,7 +113,7 @@ export const POST: APIRoute = async ({ request }) => {
   if (canEmail) {
     const result = await sendWithResend(
       { apiKey: RESEND_API_KEY!, to, from: ENQUIRY_FROM_EMAIL!, replyTo: submission.email, timeoutMs: 4000 },
-      buildEmail(submission, origin, savedId ? `${origin}/admin/enquiries#id=${savedId}` : null),
+      buildEmail(submission, origin, savedId ? `${origin}/admin/enquiries#id=${savedId}` : null, business),
     );
     if (result.ok) {
       emailed = true;
@@ -123,7 +129,7 @@ export const POST: APIRoute = async ({ request }) => {
   // 3. Record whether the email went out, and confirm to the customer, side by side.
   await Promise.all([
     store && savedId ? recordEmailSent(store, savedId, emailed) : Promise.resolve(),
-    canEmail ? confirmToCustomer(submission, origin, equipment?.name ?? null, to[0]) : Promise.resolve(),
+    canEmail ? confirmToCustomer(submission, origin, equipment?.name ?? null, to[0], business) : Promise.resolve(),
   ]);
 
   return redirect('/thanks');
@@ -135,6 +141,7 @@ async function confirmToCustomer(
   origin: string,
   checkedName: string | null,
   businessAddress: string,
+  business: SiteDetails,
 ): Promise<void> {
   const confirmation = await sendWithResend(
     {
@@ -144,7 +151,7 @@ async function confirmToCustomer(
       replyTo: businessAddress,
       timeoutMs: 2500,
     },
-    buildConfirmation(submission, origin, checkedName),
+    buildConfirmation(submission, origin, checkedName, business),
   );
   if (confirmation.ok) {
     console.info(`Confirmation sent to the customer through Resend, id ${confirmation.id ?? 'not returned'}.`);
