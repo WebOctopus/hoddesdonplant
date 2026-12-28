@@ -130,7 +130,10 @@ const crumbs = [
           <div class="wrap product">
             <div class="product__gallery">
               {category.image_url ? (
-                <img src={category.image_url} alt={category.image_alt || category.name} width="1200" height="900" decoding="async" />
+                <>
+                  <img src={category.image_url} alt={category.image_alt || category.name} width="1200" height="900" decoding="async" />
+                  <p class="small muted">Picture for illustration. The make and model supplied may vary.</p>
+                </>
               ) : (
                 <div class="product__placeholder">Photo to follow</div>
               )}
